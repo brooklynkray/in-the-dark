@@ -261,6 +261,34 @@ def ask_default_scripts(default):
         cli.warning("Invalid choice. Please enter y or n.")
 
 
+def ask_udp_scan(default):
+    """Ask whether to also scan UDP ports (-sU); returns a bool."""
+
+    cli.subsection("UDP scan")
+
+    info = scan.UDP_SCAN_INFO
+    cli.info(f"{info.what} {info.why}")
+    cli.info(f"Cost: {info.cost}")
+
+    default_label = "Y" if default else "N"
+
+    while True:
+        choice = input(
+            f"Also scan UDP ports (-sU)? [{default_label}] "
+        ).strip().lower()
+
+        if not choice:
+            return default
+
+        if choice in ("y", "yes"):
+            return True
+
+        if choice in ("n", "no"):
+            return False
+
+        cli.warning("Invalid choice. Please enter y or n.")
+
+
 def ask_os_detection(default):
     """
     Ask whether to enable OS detection (-O) and return a bool.
@@ -446,6 +474,7 @@ def get_scan_config_from_user(current=None):
         default_scripts=ask_default_scripts(defaults.default_scripts),
         os_detection=ask_os_detection(defaults.os_detection),
         timing=ask_timing(defaults.timing),
+        udp_scan=ask_udp_scan(defaults.udp_scan),
     )
 
 
@@ -467,6 +496,9 @@ def _privilege_requiring_capabilities(scan_config):
 
     if scan_config.os_detection:
         needed.append("OS detection")
+
+    if scan_config.udp_scan:
+        needed.append("UDP scanning")
 
     return needed
 
@@ -514,6 +546,9 @@ def display_scan_preview(target_info, scan_config, elevated):
     scripts_label = "Enabled" if scan_config.default_scripts else "Disabled"
     cli.list_items("Default scripts", [scripts_label])
 
+    udp_label = "Enabled (TCP + UDP)" if scan_config.udp_scan else "Disabled (TCP only)"
+    cli.list_items("UDP scan", [udp_label])
+
     os_detection_label = "Enabled" if scan_config.os_detection else "Disabled"
     cli.list_items("OS detection", [os_detection_label])
 
@@ -530,6 +565,8 @@ def display_scan_preview(target_info, scan_config, elevated):
         purpose = f"{purpose} {scan.DEFAULT_SCRIPTS_INFO.why}"
     if scan_config.os_detection:
         purpose = f"{purpose} {scan.OS_DETECTION_INFO.why}"
+    if scan_config.udp_scan:
+        purpose = f"{purpose} {scan.UDP_SCAN_INFO.why}"
     purpose = f"{purpose} {timing_info.why}"
 
     print()
@@ -779,6 +816,13 @@ def display_scan_results(scan_result, scan_config=None):
         cli.list_items(
             "Ports", [format_port_line(port) for port in host.ports]
         )
+        if any("filtered" in (port.state or "") for port in host.ports):
+            cli.info(
+                "An 'open|filtered' port means the target never replied, "
+                "so Nmap can't tell whether it's open or blocked. It's "
+                "normal for UDP. Treat it as a maybe: worth a direct probe "
+                "with the right tool, not a confirmed open port."
+            )
     elif not scan_result.host_seems_down:
         cli.info("No ports reported.")
 
