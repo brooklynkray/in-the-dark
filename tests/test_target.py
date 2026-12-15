@@ -7,7 +7,7 @@ parsed, split, or passed through to a command.
 
 import pytest
 
-import target
+from in_the_dark import target
 
 
 def test_valid_ipv4_is_identified():

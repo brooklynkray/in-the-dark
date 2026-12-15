@@ -9,7 +9,7 @@ network access is used anywhere in this file.
 
 import pytest
 
-import results
+from in_the_dark import results
 
 
 # ---------------------------------------------------------------------------

@@ -5,3 +5,9 @@ __pycache__/
 results/*.json
 results/*.txt
 results/*.md
+.venv/
+
+# Python packaging build artifacts
+*.egg-info/
+build/
+dist/

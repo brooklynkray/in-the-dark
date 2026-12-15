@@ -7,7 +7,7 @@ contributions in that spirit.
 
 ## Before you start
 
-Read the **Security Design** section of the README. This tool runs other
+Read the **How it works safely** section of the README. This tool runs other
 programs and handles data from hosts it scans, so its security decisions are
 deliberate. Contributions are expected to uphold them, not work around them.
 
@@ -16,10 +16,12 @@ deliberate. Contributions are expected to uphold them, not work around them.
 - Python 3.11 or newer, and Nmap on your `PATH`. See the README's Requirements
   section for the exact install commands on Arch and Debian/Kali.
 - Dev dependencies are pinned in `requirements-dev.txt` (pytest).
-- Run the tool:
+- Run the tool from the source tree:
 ```bash
-  python3 main.py
+  python3 -m in_the_dark
 ```
+  Or install it editable, so the `in-the-dark` command tracks your changes:
+  `pipx install --editable .` (or `pip install -e .` inside a virtualenv).
 - Run the tests:
 ```bash
   python3 -m pytest

@@ -8,7 +8,7 @@ and colour codes only appear when colour is enabled.
 
 import re
 
-import cli
+from in_the_dark import cli
 
 ANSI_ESCAPE = re.compile(r"\033\[[0-9;]*m")
 

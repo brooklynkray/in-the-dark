@@ -1,0 +1,50 @@
+# Packaging for In the Dark.
+#
+# This turns the project into an installable package so it can be run as a
+# single `in-the-dark` command from anywhere, instead of `python3 main.py`
+# from inside the repo. `pipx install .` (or a release) sets up the command
+# in its own isolated environment.
+#
+# The build backend is setuptools, which ships with Python, so there is no
+# extra tool to install first.
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "in-the-dark"
+# Kept in step with in_the_dark/version.py, which the code reads at runtime.
+version = "0.3.0"
+description = "Guided security reconnaissance and enumeration that explains what it finds and where to look next."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "brooklynkray" }]
+keywords = ["security", "reconnaissance", "enumeration", "nmap", "pentesting", "ctf"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+# No third-party runtime dependencies: the tool drives Nmap and gobuster,
+# which are system programs installed separately, and uses only the standard
+# library itself.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/brooklynkray/in-the-dark"
+Repository = "https://github.com/brooklynkray/in-the-dark"
+Issues = "https://github.com/brooklynkray/in-the-dark/issues"
+
+[project.optional-dependencies]
+dev = ["pytest==9.1.1"]
+
+# The command people get after installing: `in-the-dark` runs in_the_dark.main:run.
+[project.scripts]
+in-the-dark = "in_the_dark.main:run"
+
+[tool.setuptools]
+packages = ["in_the_dark"]

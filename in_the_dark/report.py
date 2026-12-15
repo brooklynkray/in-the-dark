@@ -27,12 +27,12 @@ into a confirmed vulnerability.
 import re
 from datetime import datetime, timezone
 
-import guidance
-import notes
-import script_facts
-import storage
-from safe_text import clean
-from version import __version__
+from in_the_dark import guidance
+from in_the_dark import notes
+from in_the_dark import script_facts
+from in_the_dark import storage
+from in_the_dark.safe_text import clean
+from in_the_dark.version import __version__
 
 REPORT_SUFFIX = ".report.md"
 

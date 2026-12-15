@@ -43,6 +43,6 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
 
       # "python -m pytest" (not bare "pytest") puts the repo root on
-      # sys.path, which is how the tests import main, scan, results...
+      # sys.path, which is how the tests import the in_the_dark package.
       - name: Run tests
         run: python -m pytest -v

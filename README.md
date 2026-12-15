@@ -67,27 +67,41 @@ It's built for people who are learning, but it stays honest enough for people wh
 
 You need **Python 3.11+** and **Nmap**. `gobuster` is optional, for the web step.
 
+First install those, plus `pipx` (which installs Python apps cleanly).
+
 On Arch-based systems (including Omarchy):
 
 ```bash
-sudo pacman -S nmap gobuster python python-pytest
+sudo pacman -S nmap gobuster python-pipx
 ```
 
 On Debian-based systems (including Kali):
 
 ```bash
-sudo apt install nmap gobuster python3 python3-pytest
+sudo apt install nmap gobuster pipx
 ```
 
-Then clone and run:
+Then install In the Dark and run it:
+
+```bash
+pipx install git+https://github.com/brooklynkray/in-the-dark.git
+in-the-dark
+```
+
+That's it — `in-the-dark` now works from any folder. `pipx` keeps it in its own isolated environment, so it never clashes with your other Python tools. Update it later with `pipx upgrade in-the-dark`.
+
+<details>
+<summary>Prefer to run it straight from the source?</summary>
 
 ```bash
 git clone https://github.com/brooklynkray/in-the-dark.git
 cd in-the-dark
-python3 main.py
+python3 -m in_the_dark
 ```
 
-That's it. Only scan machines you're allowed to test.
+</details>
+
+Only scan machines you're allowed to test.
 
 ## What it covers
 
@@ -104,7 +118,7 @@ That's it. Only scan machines you're allowed to test.
 
 In the Dark is actively being built. What's planned next:
 
-- An easy install (`pipx install in-the-dark`) so it's a single `in-the-dark` command anywhere.
+- A published release on PyPI, so install is just `pipx install in-the-dark`.
 - Deeper, more specific playbooks for the services above.
 - More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
 - Quality-of-life touches across the whole flow.

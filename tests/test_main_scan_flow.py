@@ -16,11 +16,11 @@ run_and_display_scan()'s output with executor.run() mocked out.
 
 import os
 
-import executor
-import main
-import results
-import scan
-import target
+from in_the_dark import executor
+from in_the_dark import main
+from in_the_dark import results
+from in_the_dark import scan
+from in_the_dark import target
 
 
 def queued_input(monkeypatch, responses):

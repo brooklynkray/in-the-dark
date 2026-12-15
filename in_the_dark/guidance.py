@@ -47,8 +47,8 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
-import script_facts
-from results import PortResult
+from in_the_dark import script_facts
+from in_the_dark.results import PortResult
 
 
 @dataclass(frozen=True)

@@ -29,7 +29,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-import target as target_module
+from in_the_dark import target as target_module
 
 # Script output that is pure noise for a learner (raw response
 # fingerprints Nmap prints for unrecognised services).

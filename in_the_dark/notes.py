@@ -36,8 +36,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import storage
-from safe_text import clean
+from in_the_dark import storage
+from in_the_dark.safe_text import clean
 
 NOTES_SCHEMA_VERSION = 1
 NOTES_TOOL = "in-the-dark-notes"

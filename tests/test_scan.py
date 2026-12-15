@@ -10,8 +10,8 @@ import dataclasses
 
 import pytest
 
-import scan
-import target
+from in_the_dark import scan
+from in_the_dark import target
 
 
 def make_target(value, target_type="IPv4"):

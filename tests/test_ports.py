@@ -10,7 +10,7 @@ strings.
 
 import pytest
 
-import ports
+from in_the_dark import ports
 
 
 # ---------------------------------------------------------------------------

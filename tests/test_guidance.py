@@ -9,8 +9,8 @@ certainty than that evidence supports.
 
 import pytest
 
-import guidance
-import results
+from in_the_dark import guidance
+from in_the_dark import results
 
 
 TARGET = "10.10.10.5"
@@ -294,7 +294,7 @@ def test_closed_ports_are_skipped_scan_wide():
 
 
 def test_display_points_the_second_smb_port_to_the_first(capsys):
-    import main
+    from in_the_dark import main
     main.display_guidance(TARGET, [_port(**SMB_139), _port(**SMB_445)])
     output = capsys.readouterr().out
     assert output.count("Windows file sharing") == 1

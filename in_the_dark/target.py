@@ -1,4 +1,4 @@
-import dns
+from in_the_dark import dns
 import ipaddress
 import re
 from dataclasses import dataclass, field

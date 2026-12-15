@@ -16,7 +16,7 @@ own modules (target.py, dns.py, environment.py) and are simply
 
 Typical usage from main.py:
 
-    import cli
+    from in_the_dark import cli
 
     cli.banner()
     cli.status("Checking Nmap", "OK", level="ok")
@@ -30,7 +30,7 @@ import os
 import sys
 from typing import Literal
 
-from safe_text import clean
+from in_the_dark.safe_text import clean
 
 
 # ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ from safe_text import clean
 #
 #   - Colour is only used when stdout is a real, interactive terminal.
 #     Output redirected to a file or piped to another program (e.g.
-#     `python3 main.py > log.txt`) stays free of escape codes.
+#     `python3 -m in_the_dark > log.txt`) stays free of escape codes.
 #   - The NO_COLOR environment variable (https://no-color.org/) is
 #     respected if set, regardless of terminal support.
 #
