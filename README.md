@@ -42,6 +42,8 @@ Stages 1 and 2 (host/port discovery and service/version detection) are built aro
 
 Saved scans can be reviewed later without re-running Nmap: choose **Review a saved scan** at the start menu, pick one from the list, and its results and "Where to look next" guidance are shown again.
 
+Each scan can carry **notes and findings**. After a scan (or when reviewing one), add a note about the whole host or a specific open port, or record a finding with a severity (info, low, medium, high, critical). Findings are listed most severe first.
+
 ## Requirements
 
 - Python 3.11 or newer
@@ -91,7 +93,7 @@ This is a tool that runs other programs and handles data from hosts it scans, so
 
 ## Results Files
 
-Each completed scan is saved as `results/scan-<UTC timestamp>-<random>.json`. The file holds a `schema_version`, the target, the scan choices, the exact command that ran, and the parsed results (ports with service, product, version, extra info, SSL tunnel and CPE identifiers; addresses; hostnames; OS guesses; and whether the host seemed down). `results/*.json` is git-ignored, so scan data is never committed by accident.
+Each completed scan is saved as `results/scan-<UTC timestamp>-<random>.json`. The file holds a `schema_version`, the target, the scan choices, the exact command that ran, and the parsed results (ports with service, product, version, extra info, SSL tunnel and CPE identifiers; addresses; hostnames; OS guesses; and whether the host seemed down). Notes and findings for a scan are kept in a separate file beside it, `scan-<...>.notes.json`, so the scan file - the evidence - is never rewritten. Notes files are private (`0600`), are saved atomically (written to a temporary file and renamed into place, so a crash can never leave a half-written file), and are checked on load like scan files. If a notes file fails those checks, the tool shows the scan read-only rather than risk overwriting it. `results/*.json` is git-ignored, so scan data is never committed by accident.
 
 ## Disclaimer
 
