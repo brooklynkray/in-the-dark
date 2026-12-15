@@ -40,7 +40,53 @@ def test_an_unhandled_service_falls_back_to_generic_guidance():
     advice = guidance.guidance_for(TARGET, _port(service="telnet", port=23))
     assert advice is not None
     assert "telnet" in advice.what
-    assert advice.commands == ()   # generic guidance suggests no tools yet
+    # A probed TCP service gets a plain banner grab, nothing riskier.
+    assert [c.command for c in advice.commands] == ["nc -nv 10.10.10.5 23"]
+
+
+def test_generic_guidance_suggests_no_command_for_a_guessed_service():
+    advice = guidance.guidance_for(
+        TARGET, _port(service="telnet", port=23, method="table")
+    )
+    assert advice.commands == ()
+
+
+def test_generic_guidance_suggests_no_tcp_command_for_udp():
+    advice = guidance.guidance_for(
+        TARGET, _port(service="snmp", port=161, protocol="udp", method="probed")
+    )
+    assert advice.commands == ()
+
+
+def test_generic_only_asks_for_service_detection_when_the_name_was_guessed():
+    guessed = guidance.guidance_for(
+        TARGET, _port(service="ipp", port=631, method="table")
+    )
+    probed = guidance.guidance_for(
+        TARGET,
+        _port(service="ipp", port=631, method="probed",
+              product="CUPS", version="2.4"),
+    )
+    assert "service/version detection" in guessed.checks[0]
+    assert "service/version detection" not in probed.checks[0]
+    assert "CUPS 2.4" in probed.checks[0]
+
+
+def test_generic_asks_for_the_version_when_only_the_product_is_known():
+    advice = guidance.guidance_for(
+        TARGET,
+        _port(service="postgresql", port=5432, method="probed",
+              product="PostgreSQL DB"),
+    )
+    assert advice.checks[0].startswith("Find the version")
+    assert not any("searchsploit" in note for note in advice.notes)
+
+
+def test_generic_with_no_product_asks_to_identify_it():
+    advice = guidance.guidance_for(
+        TARGET, _port(service="unknown", port=9999, method="probed")
+    )
+    assert advice.checks[0].startswith("Identify the product")
 
 
 def test_http_proxy_alias_routes_to_the_http_producer():
@@ -111,6 +157,14 @@ def test_a_version_produces_a_searchsploit_lead_phrased_as_something_to_verify()
     assert "verify" in lead
     # It must never assert the target is vulnerable.
     assert "vulnerable" not in lead.lower()
+
+
+def test_a_product_without_a_version_gives_no_searchsploit_lead():
+    # "searchsploit PostgreSQL DB" would list every PostgreSQL exploit ever.
+    advice = guidance.guidance_for(
+        TARGET, _port(product="nginx", method="probed")
+    )
+    assert not any("searchsploit" in note for note in advice.notes)
 
 
 def test_no_version_means_no_searchsploit_lead():
