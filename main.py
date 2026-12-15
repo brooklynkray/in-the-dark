@@ -11,6 +11,7 @@ import cli
 import environment
 import executor
 import guidance
+import notes
 import ports
 import results
 import scan
@@ -1115,6 +1116,259 @@ def display_saved_scan(saved):
     display_scan_results(saved.scan_result)
 
 
+def display_notes(notebook):
+    """Show a scan's notes, numbered, findings tagged with severity."""
+
+    cli.subsection("Notes and findings")
+
+    if not notebook.notes:
+        cli.info("No notes yet.")
+        return
+
+    findings = notebook.findings()
+    if findings:
+        counts = {}
+        for note in findings:
+            counts[note.severity.label] = counts.get(note.severity.label, 0) + 1
+        summary = ", ".join(f"{count} {label}" for label, count in counts.items())
+        cli.field("Findings", summary)
+
+    for number, note in enumerate(notebook.notes, 1):
+        cli.line(f"{number}. {notes.describe(note)}", indent=2)
+
+
+def _ask_where(saved):
+    """
+    Ask which open port a note is about. Returns (port, protocol), with
+    (None, None) for the whole host, or None if the user backs out.
+    """
+
+    host = saved.scan_result.host
+    open_ports = [
+        port for port in (host.ports if host else ())
+        if port.state == "open"
+    ]
+
+    while True:
+        print()
+        cli.info("What is this about?")
+        options = [("0", "The whole host")]
+        options += [
+            (str(number), format_port_line(port))
+            for number, port in enumerate(open_ports, 1)
+        ]
+        options.append(("b", "Back"))
+        cli.menu(options)
+
+        choice = input("> ").strip().lower()
+
+        if choice in ("b", "back", "q"):
+            return None
+        if choice == "0":
+            return None, None
+        if choice.isdigit() and 1 <= int(choice) <= len(open_ports):
+            port = open_ports[int(choice) - 1]
+            return port.port, port.protocol
+
+        cli.warning("Invalid choice.")
+
+
+def _ask_severity():
+    """Ask how serious a finding is. Returns a notes.Severity or None."""
+
+    levels = list(notes.Severity)
+    while True:
+        print()
+        cli.info("How serious is it?")
+        cli.menu(
+            [(str(number), level.label) for number, level in enumerate(levels, 1)]
+            + [("b", "Back")]
+        )
+
+        choice = input("> ").strip().lower()
+
+        if choice in ("b", "back", "q"):
+            return None
+        if choice.isdigit() and 1 <= int(choice) <= len(levels):
+            return levels[int(choice) - 1]
+
+        cli.warning(f"Invalid choice. Enter 1 to {len(levels)}, or b.")
+
+
+def _ask_note_text(is_finding):
+    """Ask for the note itself. Returns the text, or None if left empty."""
+
+    print()
+    if is_finding:
+        cli.info(
+            "Describe the finding: what you found, where, and how you "
+            "confirmed it. Leave empty to cancel."
+        )
+    else:
+        cli.info("Type your note. Leave empty to cancel.")
+
+    while True:
+        text = input("> ")
+        if not text.strip():
+            return None
+        try:
+            return notes.validate_text(text)
+        except ValueError as error:
+            cli.warning(str(error))
+
+
+def add_note(saved, notebook, as_finding):
+    """
+    Walk through adding a note or finding and save it. Returns the
+    updated NoteBook (unchanged if the user backed out or saving failed).
+    """
+
+    where = _ask_where(saved)
+    if where is None:
+        return notebook
+    port, protocol = where
+
+    severity = None
+    if as_finding:
+        severity = _ask_severity()
+        if severity is None:
+            return notebook
+
+    text = _ask_note_text(as_finding)
+    if text is None:
+        return notebook
+
+    note = notes.Note(
+        created_at=storage.now_utc().isoformat(),
+        text=text,
+        port=port,
+        protocol=protocol,
+        severity=severity,
+    )
+
+    try:
+        updated = notebook.add(note)
+        notes.save_notes(saved.path, updated)
+    except (OSError, ValueError) as error:
+        cli.warning(f"Could not save the note: {error}")
+        return notebook
+
+    cli.success("Finding saved." if as_finding else "Note saved.")
+    return updated
+
+
+def delete_note(saved, notebook):
+    """Ask which note to delete, confirm, and save. Returns the NoteBook."""
+
+    if not notebook.notes:
+        cli.info("There are no notes to delete.")
+        return notebook
+
+    print()
+    cli.info(f"Which note should be deleted? (1-{len(notebook.notes)}, or b)")
+    choice = input("> ").strip().lower()
+
+    if not (choice.isdigit() and 1 <= int(choice) <= len(notebook.notes)):
+        if choice not in ("b", "back", "q", ""):
+            cli.warning("Invalid choice.")
+        return notebook
+
+    index = int(choice) - 1
+    cli.line(notes.describe(notebook.notes[index]), indent=2)
+    confirm = input("Delete this note? [y/N] ").strip().lower()
+    if confirm not in ("y", "yes"):
+        return notebook
+
+    try:
+        updated = notebook.remove(index)
+        notes.save_notes(saved.path, updated)
+    except OSError as error:
+        cli.warning(f"Could not save the change: {error}")
+        return notebook
+
+    cli.success("Note deleted.")
+    return updated
+
+
+def work_on_scan(saved):
+    """
+    Show a saved scan with its notes, and let the user add notes and
+    findings or delete them, until they go back.
+
+    If the notes file exists but fails the safety checks, the scan is
+    shown read-only: saving would overwrite a file we couldn't read,
+    which could destroy someone's notes.
+    """
+
+    display_saved_scan(saved)
+
+    try:
+        notebook = notes.load_notes(saved.path)
+        writable = True
+    except storage.RecordError as error:
+        cli.warning(
+            f"The notes for this scan can't be read ({error}). They are "
+            "left untouched; notes are read-only until the file is fixed "
+            "or moved."
+        )
+        notebook = notes.NoteBook()
+        writable = False
+
+    display_notes(notebook)
+
+    if not writable:
+        return
+
+    while True:
+        cli.section("Notes")
+        cli.menu([
+            ("1", "Add a note"),
+            ("2", "Add a finding"),
+            ("3", "Delete a note"),
+            ("4", "Show the scan again"),
+            ("b", "Back"),
+        ])
+
+        choice = input("> ").strip().lower()
+
+        if choice in ("b", "back", "q", "quit", "exit"):
+            return
+        if choice == "1":
+            notebook = add_note(saved, notebook, as_finding=False)
+        elif choice == "2":
+            notebook = add_note(saved, notebook, as_finding=True)
+        elif choice == "3":
+            notebook = delete_note(saved, notebook)
+        elif choice == "4":
+            display_saved_scan(saved)
+        else:
+            cli.warning("Invalid choice. Enter 1 to 4, or b.")
+            continue
+
+        display_notes(notebook)
+
+
+def offer_notes_after_scan(path):
+    """After a live scan is saved, offer to start taking notes on it."""
+
+    if path is None:
+        return
+
+    print()
+    answer = input("Add notes or findings to this scan now? [y/N] ").strip().lower()
+    if answer not in ("y", "yes"):
+        cli.info("You can add them later from Review a saved scan.")
+        return
+
+    try:
+        saved = storage.load_scan_record(path)
+    except storage.RecordError as error:
+        cli.warning(f"Could not reopen the saved scan: {error}")
+        return
+
+    work_on_scan(saved)
+
+
 def review_saved_scans(results_dir=storage.DEFAULT_RESULTS_DIR):
     """
     List saved scans and let the user pick one to review.
@@ -1148,7 +1402,7 @@ def review_saved_scans(results_dir=storage.DEFAULT_RESULTS_DIR):
             return
 
         if choice.isdigit() and 1 <= int(choice) <= len(scans):
-            display_saved_scan(scans[int(choice) - 1])
+            work_on_scan(scans[int(choice) - 1])
             continue
 
         cli.warning(f"Invalid choice. Enter a number from 1 to {len(scans)}, or q.")
@@ -1200,9 +1454,11 @@ def main():
             return
 
         scan_result = run_and_display_scan(target_info, scan_config)
-        save_scan_result(target_info, scan_config, scan_result)
+        saved_path = save_scan_result(target_info, scan_config, scan_result)
     finally:
         _cleanup_xml_output_path(xml_output_path)
+
+    offer_notes_after_scan(saved_path)
 
 
 # Handle Ctrl+C gracefully instead of displaying a Python traceback.

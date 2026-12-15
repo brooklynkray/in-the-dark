@@ -292,7 +292,7 @@ def test_review_with_no_saved_scans(monkeypatch, capsys, tmp_path):
 
 def test_review_shows_the_chosen_scan(monkeypatch, capsys, tmp_path):
     save(tmp_path)
-    feed_input(monkeypatch, ["1", "q"])
+    feed_input(monkeypatch, ["1", "b", "q"])
 
     main.review_saved_scans(tmp_path)
     output = capsys.readouterr().out
