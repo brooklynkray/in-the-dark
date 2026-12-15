@@ -28,6 +28,7 @@ import re
 from datetime import datetime, timezone
 
 import notes
+import script_facts
 import storage
 from safe_text import clean
 from version import __version__
@@ -58,6 +59,19 @@ def code(parts):
     """
 
     text = clean(" ".join(parts))
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def code_block(text):
+    """
+    Multi-line untrusted text (script output) as a fenced block. Each
+    line is cleaned on its own so the line breaks survive, and the
+    fence is longer than any run of backticks inside.
+    """
+
+    text = "\n".join(clean(line) for line in text.split("\n"))
     longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
     fence = "`" * max(3, longest + 1)
     return f"{fence}\n{text}\n{fence}"
@@ -203,6 +217,20 @@ def build_report(saved, notebook, generated_at=None):
     else:
         lines.append("No open ports were found.")
 
+    # What Nmap's scripts confirmed
+    facts = []
+    if host is not None:
+        facts += [("host", fact) for fact in script_facts.for_host(host)]
+        for port in open_ports:
+            facts += [
+                (_port_label(port), fact)
+                for fact in script_facts.for_port(saved.target, port)
+            ]
+    if facts:
+        lines += ["", "## Confirmed by Nmap's scripts", ""]
+        for where, fact in facts:
+            lines.append(f"- **{md(where)}:** {md(fact.text)} _({md(fact.script)})_")
+
     # Notes, grouped by where they apply
     plain_notes = [note for note in notebook.notes if not note.is_finding]
     lines += ["", "## Notes", ""]
@@ -223,6 +251,17 @@ def build_report(saved, notebook, generated_at=None):
     command = shown_command(saved.command)
     if command:
         lines += ["Command run:", "", code(command), ""]
+    if host is not None:
+        script_sets = [
+            (_port_label(port), script_facts.visible_scripts(port.scripts))
+            for port in host.ports
+        ] + [("Host", script_facts.visible_scripts(host.host_scripts))]
+        script_sets = [(where, scripts) for where, scripts in script_sets if scripts]
+        if script_sets:
+            lines += ["Script output:", ""]
+            for where, scripts in script_sets:
+                for script in scripts:
+                    lines += [f"**{md(where)} - {md(script.id)}**", "", code_block(script.output), ""]
     if host is not None and host.os_matches:
         exact = any(match.accuracy == 100 for match in host.os_matches)
         heading = "OS match" if exact else "Closest OS guesses (no exact match)"

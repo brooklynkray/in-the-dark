@@ -36,6 +36,7 @@ from enum import Enum
 
 FLAG_COMMON_PORTS = "-F"
 FLAG_ALL_TCP_PORTS = "-p-"
+FLAG_DEFAULT_SCRIPTS = "-sC"
 FLAG_SERVICE_DETECTION = "-sV"
 FLAG_TIMING_T0 = "-T0"
 FLAG_TIMING_T1 = "-T1"
@@ -139,6 +140,7 @@ class ScanConfig:
 
     port_scope: PortScope = PortScope.TOP_1000
     service_detection: bool = True
+    default_scripts: bool = True
     timing: Timing = Timing.T3
     technique: Technique = Technique.CONNECT
     os_detection: bool = False
@@ -220,6 +222,21 @@ SERVICE_DETECTION_INFO = CapabilityInfo(
         "'something on port 22'.",
     flag=FLAG_SERVICE_DETECTION,
     cost="Adds time per open port, since it sends extra probes.",
+)
+
+DEFAULT_SCRIPTS_INFO = CapabilityInfo(
+    name="Default scripts",
+    what="Runs Nmap's default set of scripts against each open port - "
+         "the -sC in the classic 'nmap -sC -sV'.",
+    why="Turns guesses into facts: the scripts check things like "
+        "whether FTP allows anonymous login, what a web page's title "
+        "is, what robots.txt hides, and whether SMB signing is "
+        "required.",
+    flag=FLAG_DEFAULT_SCRIPTS,
+    cost="Adds time and extra traffic per open port. Only Nmap's own "
+         "built-in default scripts run - never anything you name - "
+         "but they do talk to each service, so the target's logs will "
+         "show it.",
 )
 
 OS_DETECTION_INFO = CapabilityInfo(
@@ -397,6 +414,9 @@ def build_argv(target_info, scan_config):
         3. skip host discovery (-Pn), if enabled
         4. port-scope option, if one exists
         5. service/version detection, if enabled
+        5a. default scripts (-sC), if enabled - a fixed flag that runs
+            only Nmap's own built-in default category, never a
+            script named by the user
         6. OS detection, if enabled
         7. timing option, if one exists
         8. IPv6 mode (-6), if the target needs it - derived from the
@@ -469,6 +489,9 @@ def build_argv(target_info, scan_config):
 
     if scan_config.service_detection:
         argv.append(FLAG_SERVICE_DETECTION)
+
+    if scan_config.default_scripts:
+        argv.append(FLAG_DEFAULT_SCRIPTS)
 
     if scan_config.os_detection:
         argv.append(FLAG_OS_DETECTION)

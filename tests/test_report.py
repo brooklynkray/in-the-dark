@@ -107,7 +107,7 @@ def test_plain_notes_are_grouped_and_findings_are_not_repeated(tmp_path):
 def test_command_and_os_guesses_are_included(tmp_path):
     saved = make_saved(tmp_path, os_matches=(results.OsMatch("Linux 5.4", 96),))
     text = report.build_report(saved, BOOK, GENERATED_AT)
-    assert "```\nnmap -sT -sV 10.10.10.5\n```" in text
+    assert "```\nnmap -sT -sV -sC 10.10.10.5\n```" in text
     assert "Closest OS guesses (no exact match):" in text
     assert "- Linux 5.4 (96%)" in text
 
