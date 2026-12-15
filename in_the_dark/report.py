@@ -222,13 +222,17 @@ def build_report(saved, notebook, generated_at=None):
     else:
         lines.append("No open ports were found.")
 
-    # What Nmap's scripts confirmed
+    # What Nmap's scripts confirmed. A TLS certificate shared across ports
+    # is listed in full once; later ports point back to it (the same
+    # collapse the on-screen guidance uses), so the report stays readable.
     facts = []
     if host is not None:
         facts += [("host", fact) for fact in script_facts.for_host(host)]
+        seen_cert_texts = {}
         for port in open_ports:
+            label = _port_label(port)
             facts += [
-                (_port_label(port), fact)
+                (label, script_facts.collapse_repeated_cert(fact, label, seen_cert_texts))
                 for fact in script_facts.for_port(saved.target, port)
             ]
     if facts:

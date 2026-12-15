@@ -302,6 +302,58 @@ def test_display_points_the_second_smb_port_to_the_first(capsys):
 
 
 # ---------------------------------------------------------------------------
+# One TLS certificate across several ports is listed once
+# ---------------------------------------------------------------------------
+
+def _tls_port(port, names, service="ssl/http"):
+    san = ", ".join(f"DNS:{name}" for name in names)
+    output = f"Subject: commonName={names[0]}\nSubject Alternative Name: {san}"
+    return _port(
+        port=port,
+        service=service,
+        method="probed",
+        scripts=(results.ScriptResult("ssl-cert", output),),
+    )
+
+
+def test_same_tls_cert_on_several_ports_is_listed_once():
+    entries = _scan_wide(
+        _tls_port(993, ["mail.example.com", "example.com"]),
+        _tls_port(995, ["mail.example.com", "example.com"]),
+    )
+    first = " ".join(f.text for f in entries[0].advice.facts)
+    second = " ".join(f.text for f in entries[1].advice.facts)
+    assert "names this host: mail.example.com" in first
+    assert "Same TLS certificate as 993/tcp" in second
+    # The long name list is not repeated on the later port.
+    assert "mail.example.com" not in second
+
+
+def test_a_different_tls_cert_is_still_listed_in_full():
+    entries = _scan_wide(
+        _tls_port(993, ["mail.example.com"]),
+        _tls_port(3306, ["db.example.com"], service="mysql"),
+    )
+    second = " ".join(f.text for f in entries[1].advice.facts)
+    assert "names this host: db.example.com" in second
+    assert "Same TLS certificate" not in second
+
+
+# ---------------------------------------------------------------------------
+# "tcpwrapped" is explained, not treated as a product
+# ---------------------------------------------------------------------------
+
+def test_tcpwrapped_is_explained_not_treated_as_a_service():
+    advice = guidance.guidance_for(
+        TARGET, _port(service="tcpwrapped", port=465, method="table")
+    )
+    assert "Not a real service" in advice.what
+    # It must not read like "the tcpwrapped service on port 465".
+    assert "tcpwrapped service on port" not in advice.what
+    assert any("openssl s_client" in c.command for c in advice.commands)
+
+
+# ---------------------------------------------------------------------------
 # Active Directory services
 # ---------------------------------------------------------------------------
 

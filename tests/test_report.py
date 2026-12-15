@@ -118,6 +118,29 @@ def test_never_claims_a_confirmed_vulnerability(tmp_path):
     assert "is vulnerable" not in text.lower()
 
 
+def test_one_tls_cert_across_ports_is_listed_once(tmp_path):
+    cert = (
+        "Subject: commonName=mail.example.com\n"
+        "Subject Alternative Name: DNS:mail.example.com, DNS:example.com"
+    )
+    ports = (
+        results.PortResult(
+            993, "tcp", "open", "ssl/imap", "Dovecot imapd", None, method="probed",
+            scripts=(results.ScriptResult("ssl-cert", cert),),
+        ),
+        results.PortResult(
+            995, "tcp", "open", "ssl/pop3", "Dovecot pop3d", None, method="probed",
+            scripts=(results.ScriptResult("ssl-cert", cert),),
+        ),
+    )
+    text = report.build_report(
+        make_saved(tmp_path, ports=ports), notes.NoteBook(), GENERATED_AT
+    )
+    # The full name list appears once; the second port points back to the first.
+    assert text.count("names this host: mail.example.com") == 1
+    assert "Same TLS certificate as 993/tcp" in text
+
+
 def test_empty_notebook_says_so(tmp_path):
     text = report.build_report(make_saved(tmp_path), notes.NoteBook(), GENERATED_AT)
     assert "No findings were recorded" in text
