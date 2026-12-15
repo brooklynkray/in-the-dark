@@ -30,6 +30,8 @@ import os
 import sys
 from typing import Literal
 
+from safe_text import clean
+
 
 # ---------------------------------------------------------------------------
 # Colour support
@@ -227,7 +229,7 @@ def section(title: str) -> None:
     """
     print()
     rule()
-    print(_style(title.upper(), "bold"))
+    print(_style(clean(title).upper(), "bold"))
     rule()
 
 
@@ -245,6 +247,7 @@ def subsection(title: str) -> None:
     style the project used before the CLI layer existed, just with
     consistent styling applied.
     """
+    title = clean(title)
     print()
     print(_style(title, "bold"))
     print(_style("-" * len(title), "dim"))
@@ -259,22 +262,22 @@ def subsection(title: str) -> None:
 
 def success(message: str) -> None:
     """Print a success line, e.g. '[+] Target confirmed'."""
-    print(f"{_style('[+]', 'green')} {message}")
+    print(f"{_style('[+]', 'green')} {clean(message)}")
 
 
 def warning(message: str) -> None:
     """Print a warning line, e.g. '[!] Nmap not found on PATH'."""
-    print(f"{_style('[!]', 'yellow')} {message}")
+    print(f"{_style('[!]', 'yellow')} {clean(message)}")
 
 
 def error(message: str) -> None:
     """Print an error line, e.g. '[-] Invalid target.'"""
-    print(f"{_style('[-]', 'red')} {message}")
+    print(f"{_style('[-]', 'red')} {clean(message)}")
 
 
 def info(message: str) -> None:
     """Print an informational line, e.g. '[*] Exiting In the Dark.'"""
-    print(f"{_style('[*]', 'cyan')} {message}")
+    print(f"{_style('[*]', 'cyan')} {clean(message)}")
 
 
 def status(
@@ -303,6 +306,7 @@ def status(
     # lines even when labels are different lengths. A floor of 3 dots
     # keeps unusually long labels readable instead of colliding with
     # the result text.
+    label, result = clean(label), clean(result)
     dots = "." * max(3, 44 - len(label))
 
     print(f"{_style(symbol, colour)} {label}{_style(dots, 'dim')} {result}")
@@ -322,7 +326,7 @@ def field(label: str, value: str, width: int = 14) -> None:
     `width` sets where the value column starts, so a block of field()
     calls lines up automatically regardless of label length.
     """
-    print(f"{(label + ':').ljust(width)}{value}")
+    print(f"{(clean(label) + ':').ljust(width)}{clean(value)}")
 
 
 def list_items(title: str, items: list[str]) -> None:
@@ -338,10 +342,19 @@ def list_items(title: str, items: list[str]) -> None:
     all (an empty list is a caller-level decision, not this
     function's to make).
     """
-    print(f"{title}:")
+    print(f"{clean(title)}:")
 
     for item in items:
-        print(f"  {item}")
+        print(f"  {clean(item)}")
+
+
+def line(text: str, indent: int = 0) -> None:
+    """
+    Print one plain line of text, cleaned, optionally indented. Use
+    this instead of a bare print() for anything containing data from
+    outside the tool (banners, versions, commands built from them).
+    """
+    print(" " * indent + clean(text))
 
 
 def menu(options: list[tuple[str, str]]) -> None:
@@ -356,7 +369,7 @@ def menu(options: list[tuple[str, str]]) -> None:
     the menu - reading and interpreting the choice stays in main.py.
     """
     for key, label in options:
-        print(f"[{key}] {label}")
+        print(f"[{clean(key)}] {clean(label)}")
 
 
 if __name__ == "__main__":

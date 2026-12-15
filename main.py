@@ -522,7 +522,7 @@ def display_scan_preview(target_info, scan_config, elevated):
     print()
     print("Command:")
     print()
-    print(f"  {' '.join(argv)}")
+    cli.line(" ".join(argv), indent=2)
 
     if scan.needs_ipv6_flag(target_info):
         print()
@@ -807,7 +807,7 @@ def display_guidance(target, ports):
 
     for port, advice in entries:
         print()
-        print(format_port_line(port))
+        cli.line(format_port_line(port))
 
         cli.field("What it is", advice.what, width=16)
         cli.field("Why it matters", advice.why, width=16)
@@ -822,8 +822,8 @@ def display_guidance(target, ports):
             print("Suggested commands:")
             for command in advice.commands:
                 missing = "" if _tool_installed(command.tool) else "  (not installed)"
-                print(f"  {command.command}{missing}")
-                print(f"      {command.purpose}")
+                cli.line(f"{command.command}{missing}", indent=2)
+                cli.line(command.purpose, indent=6)
 
         for note in advice.notes:
             cli.info(note)

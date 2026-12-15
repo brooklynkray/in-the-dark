@@ -38,9 +38,10 @@ things are worth stating precisely about that:
 - Legal-but-unusual content (e.g. Unicode formatting/bidi-override
   characters) can absolutely arrive here, and this module treats it
   as inert data - it is extracted faithfully, never interpreted or
-  sanitised. Deciding how to *display* such content safely is a
-  separate, explicitly out-of-scope concern for the presentation
-  layer, not this one.
+  sanitised here. Making it safe to *display* is the presentation
+  layer's job: cli.py passes every string through safe_text.clean(),
+  which neutralises control and formatting characters (including C1
+  controls such as U+009B, which XML 1.0 does allow).
 
 Nothing in this module touches subprocess, the filesystem, or argv -
 it only turns XML text that is already in memory into plain data.
