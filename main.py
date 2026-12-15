@@ -876,6 +876,11 @@ def display_guidance(target, ports, host=None):
 
     cli.subsection("Where to look next")
 
+    dc_note = guidance.domain_controller_note(ports)
+    if dc_note is not None:
+        print()
+        cli.info(dc_note)
+
     if host is not None:
         host_facts = script_facts.for_host(host)
         if host_facts:

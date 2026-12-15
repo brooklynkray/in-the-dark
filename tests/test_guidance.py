@@ -299,3 +299,101 @@ def test_display_points_the_second_smb_port_to_the_first(capsys):
     output = capsys.readouterr().out
     assert output.count("Windows file sharing") == 1
     assert "Same service as 139/tcp" in output
+
+
+# ---------------------------------------------------------------------------
+# Active Directory services
+# ---------------------------------------------------------------------------
+
+def test_kerberos_gets_its_own_playbook():
+    advice = guidance.guidance_for(TARGET, _port(service="kerberos-sec", port=88, method="probed"))
+    assert "Kerberos" in advice.what
+    assert any("GetNPUsers.py" in c.command for c in advice.commands)
+    assert any("GetUserSPNs.py" in c.command for c in advice.commands)
+    # Never presented as a confirmed vulnerability.
+    assert "vulnerable" not in (" ".join(advice.notes) + advice.why).lower()
+
+
+def test_ldap_anonymous_bind_playbook_uses_the_right_scheme():
+    plain = guidance.guidance_for(TARGET, _port(service="ldap", port=389, method="probed"))
+    assert any("ldap://" in c.command for c in plain.commands)
+    secure = guidance.guidance_for(TARGET, _port(service="ldapssl", port=636, method="probed"))
+    assert any("ldaps://" in c.command for c in secure.commands)
+
+
+def test_ldap_on_636_is_treated_as_tls_even_if_named_ldap():
+    advice = guidance.guidance_for(TARGET, _port(service="ldap", port=636, method="probed"))
+    assert any("ldaps://" in c.command for c in advice.commands)
+
+
+def test_winrm_by_service_name():
+    advice = guidance.guidance_for(TARGET, _port(service="wsman", port=5985, method="probed"))
+    assert "WinRM" in advice.what
+    assert any("evil-winrm" in c.command for c in advice.commands)
+
+
+def test_winrm_port_wins_even_when_nmap_says_http():
+    # 5985 often shows as plain http; it must not get web guidance.
+    advice = guidance.guidance_for(TARGET, _port(service="http", port=5985, product="Microsoft HTTPAPI httpd", method="probed"))
+    assert "WinRM" in advice.what
+
+
+def test_ordinary_http_is_still_web_guidance():
+    advice = guidance.guidance_for(TARGET, _port(service="http", port=80, method="probed"))
+    assert "WinRM" not in advice.what
+
+
+def test_rdp_playbook_points_at_the_sc_ntlm_fact():
+    advice = guidance.guidance_for(TARGET, _port(service="ms-wbt-server", port=3389, method="probed"))
+    assert "Remote Desktop" in advice.what
+    assert any("xfreerdp" in c.command for c in advice.commands)
+    assert "rdp-ntlm-info" in " ".join(advice.notes)
+
+
+def test_msrpc_null_session_playbook():
+    advice = guidance.guidance_for(TARGET, _port(service="msrpc", port=135, method="probed"))
+    assert "MSRPC" in advice.what
+    assert any("rpcclient" in c.command for c in advice.commands)
+
+
+# ---------------------------------------------------------------------------
+# Domain-controller detection
+# ---------------------------------------------------------------------------
+
+def _dc_ports():
+    return [
+        _port(service="msrpc", port=135, method="probed"),
+        _port(service="netbios-ssn", port=139, product="Samba", method="probed"),
+        _port(service="kerberos-sec", port=88, method="probed"),
+        _port(service="ldap", port=389, method="probed"),
+        _port(service="microsoft-ds", port=445, method="probed"),
+        _port(service="globalcat", port=3268, method="probed"),
+    ]
+
+
+def test_domain_controller_is_recognised():
+    note = guidance.domain_controller_note(_dc_ports())
+    assert note is not None
+    assert "domain controller" in note.lower()
+    assert "Kerberos (88)" in note
+    assert "strong lead, not a certainty" in note
+
+
+def test_a_lone_smb_box_is_not_called_a_domain_controller():
+    ports = [
+        _port(service="microsoft-ds", port=445, method="probed"),
+        _port(service="netbios-ssn", port=139, method="probed"),
+    ]
+    assert guidance.domain_controller_note(ports) is None
+
+
+def test_kerberos_alone_is_not_enough_for_the_dc_note():
+    assert guidance.domain_controller_note([_port(service="kerberos-sec", port=88)]) is None
+
+
+def test_closed_ad_ports_do_not_trigger_the_dc_note():
+    ports = [
+        _port(service="kerberos-sec", port=88, state="closed"),
+        _port(service="ldap", port=389, state="closed"),
+    ]
+    assert guidance.domain_controller_note(ports) is None

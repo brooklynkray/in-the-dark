@@ -237,3 +237,19 @@ def test_extrainfo_that_nmap_already_bracketed_is_not_double_bracketed(tmp_path)
     text = report.build_report(make_saved(tmp_path, ports=(port,)), notes.NoteBook())
     assert "Apache httpd 2.4.41 (Ubuntu)" in text
     assert "((Ubuntu))" not in text
+
+
+def test_report_flags_a_domain_controller_in_the_summary(tmp_path):
+    ports = (
+        results.PortResult(88, "tcp", "open", "kerberos-sec", None, None, method="probed"),
+        results.PortResult(389, "tcp", "open", "ldap", None, None, method="probed"),
+        results.PortResult(445, "tcp", "open", "microsoft-ds", None, None, method="probed"),
+    )
+    saved = make_saved(tmp_path, ports=ports)
+    text = report.build_report(saved, notes.NoteBook())
+    assert "domain controller" in text.lower()
+
+
+def test_report_without_ad_ports_has_no_dc_note(tmp_path):
+    text = report.build_report(make_saved(tmp_path), notes.NoteBook())
+    assert "domain controller" not in text.lower()

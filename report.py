@@ -27,6 +27,7 @@ into a confirmed vulnerability.
 import re
 from datetime import datetime, timezone
 
+import guidance
 import notes
 import script_facts
 import storage
@@ -175,6 +176,10 @@ def build_report(saved, notebook, generated_at=None):
         lines.append(f"- **Findings:** {len(findings)} ({breakdown})")
     else:
         lines.append("- **Findings:** none recorded")
+
+    dc_note = guidance.domain_controller_note(host.ports if host else ())
+    if dc_note is not None:
+        lines += ["", f"> {md(dc_note)}"]
 
     # Findings
     lines += ["", "## Findings", ""]

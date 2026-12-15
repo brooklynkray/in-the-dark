@@ -519,6 +519,196 @@ def _dns_guidance(target: str, port: PortResult) -> Guidance:
     )
 
 
+def _kerberos_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="Kerberos - the authentication service for a Windows domain.",
+        why=(
+            "Port 88 is one of the strongest signs you are looking at an "
+            "Active Directory domain controller. Kerberos is the way into "
+            "many AD boxes: with a list of usernames you can ask the DC "
+            "which accounts need no pre-authentication (AS-REP roasting), "
+            "and once you have one set of credentials you can find service "
+            "accounts whose tickets can be cracked offline (Kerberoasting)."
+        ),
+        checks=(
+            "Find the domain name first - from LDAP, SMB, a TLS certificate "
+            "or the box's own hostname. Almost every AD tool needs it.",
+            "Build a username list from other services (web pages, SMB, "
+            "LDAP) and check which accounts don't require Kerberos "
+            "pre-authentication - those hand you a hash to crack offline.",
+            "With any valid credentials, look for service accounts (SPNs) "
+            "and request their tickets to crack offline.",
+            "Kerberos is picky about clocks - if tickets are refused, sync "
+            "your clock to the DC before assuming the creds are wrong.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"GetNPUsers.py <domain>/ -dc-ip {target} -usersfile users.txt -no-pass",
+                "ask the DC which accounts need no pre-authentication "
+                "(AS-REP roasting), using a username list",
+                "GetNPUsers.py",
+            ),
+            SuggestedCommand(
+                f"GetUserSPNs.py <domain>/<user>:<password> -dc-ip {target} -request",
+                "list service accounts and request their tickets to crack "
+                "offline (Kerberoasting) - needs one valid account",
+                "GetUserSPNs.py",
+            ),
+        ),
+        notes=(
+            "These are standard checks on authorised AD practice boxes. "
+            "Replace <domain> and the account placeholders with values you "
+            "have actually found - none of this works blind.",
+        ),
+        caution=_guessed_caution(port, "Kerberos"),
+    )
+
+
+def _ldap_guidance(target: str, port: PortResult) -> Guidance:
+    is_tls = port.port in (636, 3269) or port.tunnel == "ssl"
+    scheme = "ldaps" if is_tls else "ldap"
+    return Guidance(
+        what=(
+            "LDAP - the directory behind Active Directory (users, groups, "
+            "computers and their attributes)."
+        ),
+        why=(
+            "LDAP is where a domain keeps its structure. Many domains allow "
+            "an anonymous bind that lets you read the naming context, user "
+            "and group lists, and descriptions - and account descriptions "
+            "sometimes literally contain passwords. Even read-only, it maps "
+            "the whole domain for you."
+        ),
+        checks=(
+            "Read the root DSE first (no credentials needed) to learn the "
+            "domain's naming context and the DC's own hostname.",
+            "Try an anonymous bind and dump users, groups and computers.",
+            "Search account descriptions and comments for passwords.",
+            "Come back with any credentials you find for a full, "
+            "authenticated dump of the directory.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"ldapsearch -x -H {scheme}://{target} -s base namingcontexts",
+                "read the directory's base info with no credentials, to "
+                "learn the domain naming context",
+                "ldapsearch",
+            ),
+            SuggestedCommand(
+                f"ldapsearch -x -H {scheme}://{target} -b \"<base-dn>\" \"(objectClass=user)\"",
+                "list users under the naming context from the previous "
+                "command (anonymous bind, where allowed)",
+                "ldapsearch",
+            ),
+        ),
+        notes=(
+            "<base-dn> looks like DC=corp,DC=local and comes from the first "
+            "command's output.",
+        ),
+        caution=_guessed_caution(port, "LDAP"),
+    )
+
+
+def _winrm_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what=(
+            "WinRM - Windows Remote Management, remote PowerShell over HTTP."
+        ),
+        why=(
+            "WinRM is not an initial foothold - it is the payoff. Once you "
+            "have valid credentials for an account in the Remote Management "
+            "Users group, WinRM gives you a full interactive shell on the "
+            "box. On a lab machine, an open 5985 is a strong hint that the "
+            "intended path ends in credentials you use here."
+        ),
+        checks=(
+            "Note it and move on until you have credentials - WinRM is not "
+            "worth brute-forcing.",
+            "Once you have a username and password (or hash), test whether "
+            "the account can log in here.",
+            "If it can, open an interactive shell and look for the first "
+            "flag and ways to escalate.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"evil-winrm -i {target} -u <user> -p <password>",
+                "open a remote PowerShell shell with credentials you have "
+                "already found",
+                "evil-winrm",
+            ),
+        ),
+        notes=(
+            "Save WinRM for after you have working credentials from another "
+            "service - that is the intended order on almost every AD box.",
+        ),
+        caution=_guessed_caution(port, "WinRM"),
+    )
+
+
+def _rdp_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="Remote Desktop - Windows graphical remote login.",
+        why=(
+            "RDP rarely gets you in by itself, but once you have credentials "
+            "it gives a full desktop. It is also worth recording the machine "
+            "and domain name it leaks before login, and checking it isn't an "
+            "old build with a known unauthenticated flaw."
+        ),
+        checks=(
+            "Record the NetBIOS and domain names it reveals - Nmap's "
+            "rdp-ntlm-info script (part of -sC) prints them without logging "
+            "in.",
+            "Note the OS build; a very old one may have a known "
+            "pre-authentication issue worth reading up on.",
+            "Come back with found credentials for a desktop session rather "
+            "than guessing passwords here.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"xfreerdp /v:{target} /u:<user> /p:<password> +clipboard",
+                "connect to the desktop with credentials you have found",
+                "xfreerdp",
+            ),
+        ),
+        notes=(
+            "Nmap's own rdp-ntlm-info runs with -sC; any domain or computer "
+            "name it found is shown under \"Confirmed by Nmap's scripts\".",
+        ),
+        caution=_guessed_caution(port, "RDP"),
+    )
+
+
+def _msrpc_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="MSRPC endpoint mapper - Windows remote procedure calls.",
+        why=(
+            "Port 135 is another Windows/AD marker. Even without "
+            "credentials, the RPC interfaces sometimes allow a null session "
+            "that lists domain users and groups, which seeds the username "
+            "list every later Kerberos and SMB step needs."
+        ),
+        checks=(
+            "Try a null-session connection and enumerate users and groups.",
+            "Note the machine and domain names for the rest of the "
+            "assessment.",
+            "Feed any usernames you collect into your Kerberos and SMB "
+            "checks.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"rpcclient -U \"\" -N {target}",
+                "open a null-session RPC connection (then try enumdomusers)",
+                "rpcclient",
+            ),
+        ),
+        notes=(
+            "Inside rpcclient, 'enumdomusers' and 'querydominfo' are the "
+            "usual first commands.",
+        ),
+        caution=_guessed_caution(port, "MSRPC"),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Dispatch
 # ---------------------------------------------------------------------------
@@ -535,6 +725,11 @@ _SERVICE_PRODUCERS = (
     ({"ajp13", "ajp"}, _ajp_guidance),
     ({"ssh"}, _ssh_guidance),
     ({"domain", "dns"}, _dns_guidance),
+    ({"kerberos-sec", "kpasswd5"}, _kerberos_guidance),
+    ({"ldap", "ldapssl", "globalcat", "globalcatLDAPssl"}, _ldap_guidance),
+    ({"ms-wbt-server"}, _rdp_guidance),
+    ({"msrpc"}, _msrpc_guidance),
+    ({"wsman"}, _winrm_guidance),
 )
 
 _PRODUCERS = {
@@ -542,6 +737,23 @@ _PRODUCERS = {
     for services, producer in _SERVICE_PRODUCERS
     for service in services
 }
+
+
+# WinRM listens on 5985 (HTTP) and 5986 (HTTPS). Nmap often labels
+# those ports just "http", which would otherwise get ordinary web
+# guidance - so the port number wins for these two.
+_WINRM_PORTS = {5985: False, 5986: True}
+
+
+def _producer_for(port: PortResult):
+    """
+    Pick the guidance producer for one open port: by Nmap's service
+    name, except that ports 5985/5986 are always treated as WinRM even
+    when Nmap only saw an HTTP server there.
+    """
+    if port.port in _WINRM_PORTS:
+        return _winrm_guidance
+    return _PRODUCERS.get((port.service or "").lower(), _generic_guidance)
 
 
 def guidance_for(target: str, port: PortResult) -> Guidance | None:
@@ -554,9 +766,7 @@ def guidance_for(target: str, port: PortResult) -> Guidance | None:
     if port.state != "open":
         return None
 
-    service = (port.service or "").lower()
-    producer = _PRODUCERS.get(service, _generic_guidance)
-    return producer(target, port)
+    return _producer_for(port)(target, port)
 
 
 @dataclass(frozen=True)
@@ -575,6 +785,47 @@ class PortGuidance:
 # Services that commonly listen on more than one port at once, where
 # the advice for the second port would only repeat the first.
 _SHARED_SERVICE_PRODUCERS = (_smb_guidance,)
+
+
+# Services that, taken together, say "Windows domain controller".
+# Kerberos is the strongest single tell; a DC almost always shows
+# several of these at once.
+_DC_SERVICE_HINTS = {
+    "kerberos-sec": "Kerberos (88)",
+    "ldap": "LDAP (389)",
+    "ldapssl": "LDAPS (636)",
+    "globalcat": "global catalog (3268)",
+    "msrpc": "MSRPC (135)",
+    "microsoft-ds": "SMB (445)",
+    "netbios-ssn": "SMB (139)",
+}
+
+
+def domain_controller_note(ports) -> str | None:
+    """
+    If an open-port set looks like a Windows domain controller, return
+    a one-line summary to show once at the top of the guidance. Needs
+    Kerberos plus at least one more AD service, so a lone SMB box does
+    not trip it.
+    """
+    seen = {}
+    for port in ports:
+        if port.state != "open":
+            continue
+        service = (port.service or "").lower()
+        if service in _DC_SERVICE_HINTS:
+            seen[service] = _DC_SERVICE_HINTS[service]
+
+    if "kerberos-sec" not in seen or len(seen) < 2:
+        return None
+
+    where = ", ".join(seen[s] for s in _DC_SERVICE_HINTS if s in seen)
+    return (
+        "This looks like an Active Directory domain controller "
+        f"({where}). Find the domain name first - from LDAP, SMB or a "
+        "TLS certificate - then build a username list; almost every AD "
+        "step needs both. Treat this as a strong lead, not a certainty."
+    )
 
 
 def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
@@ -599,7 +850,7 @@ def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
         if port.state != "open":
             continue
 
-        producer = _PRODUCERS.get((port.service or "").lower(), _generic_guidance)
+        producer = _producer_for(port)
 
         if producer in _SHARED_SERVICE_PRODUCERS:
             first = first_by_producer.get(producer)
