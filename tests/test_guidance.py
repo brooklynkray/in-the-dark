@@ -38,24 +38,24 @@ def test_a_closed_port_gets_no_guidance():
 
 
 def test_an_unhandled_service_falls_back_to_generic_guidance():
-    # telnet has no producer of its own yet, so it must hit the fallback.
-    advice = guidance.guidance_for(TARGET, _port(service="telnet", port=23))
+    # ident has no producer of its own, so it must hit the fallback.
+    advice = guidance.guidance_for(TARGET, _port(service="ident", port=113))
     assert advice is not None
-    assert "telnet" in advice.what
+    assert "ident" in advice.what
     # A probed TCP service gets a plain banner grab, nothing riskier.
-    assert [c.command for c in advice.commands] == ["nc -nv 10.10.10.5 23"]
+    assert [c.command for c in advice.commands] == ["nc -nv 10.10.10.5 113"]
 
 
 def test_generic_guidance_suggests_no_command_for_a_guessed_service():
     advice = guidance.guidance_for(
-        TARGET, _port(service="telnet", port=23, method="table")
+        TARGET, _port(service="ident", port=113, method="table")
     )
     assert advice.commands == ()
 
 
 def test_generic_guidance_suggests_no_tcp_command_for_udp():
     advice = guidance.guidance_for(
-        TARGET, _port(service="snmp", port=161, protocol="udp", method="probed")
+        TARGET, _port(service="echo", port=7, protocol="udp", method="probed")
     )
     assert advice.commands == ()
 
@@ -77,8 +77,8 @@ def test_generic_only_asks_for_service_detection_when_the_name_was_guessed():
 def test_generic_asks_for_the_version_when_only_the_product_is_known():
     advice = guidance.guidance_for(
         TARGET,
-        _port(service="postgresql", port=5432, method="probed",
-              product="PostgreSQL DB"),
+        _port(service="ident", port=113, method="probed",
+              product="Pidentd"),
     )
     assert advice.checks[0].startswith("Find the version")
     assert not any("searchsploit" in note for note in advice.notes)
@@ -397,3 +397,98 @@ def test_closed_ad_ports_do_not_trigger_the_dc_note():
         _port(service="ldap", port=389, state="closed"),
     ]
     assert guidance.domain_controller_note(ports) is None
+
+
+# ---------------------------------------------------------------------------
+# Databases, mail, and other common lab services
+# ---------------------------------------------------------------------------
+
+def _advice(service, port, **kw):
+    return guidance.guidance_for(TARGET, _port(service=service, port=port, method="probed", **kw))
+
+
+def test_mysql_playbook():
+    advice = _advice("mysql", 3306)
+    assert "MySQL" in advice.what
+    assert any("mysql -h 10.10.10.5" in c.command for c in advice.commands)
+    assert any("weak" in note.lower() or "reuse" in note.lower() for note in advice.notes)
+
+
+def test_mssql_playbook_mentions_command_execution():
+    advice = _advice("ms-sql-s", 1433)
+    assert "SQL Server" in advice.what
+    assert "xp_cmdshell" in " ".join(advice.checks)
+
+
+def test_postgresql_playbook():
+    advice = _advice("postgresql", 5432)
+    assert "PostgreSQL" in advice.what
+    assert any("psql -h 10.10.10.5" in c.command for c in advice.commands)
+
+
+def test_smtp_playbook_is_about_username_enumeration():
+    advice = _advice("smtp", 25)
+    assert "SMTP" in advice.what
+    assert "VRFY" in " ".join(advice.checks + tuple(c.purpose for c in advice.commands))
+
+
+def test_pop3_and_imap_share_a_playbook_but_name_themselves():
+    pop = _advice("pop3", 110)
+    imap = _advice("imap", 143)
+    assert "POP3" in pop.what
+    assert "IMAP" in imap.what
+
+
+def test_imaps_uses_a_tls_client():
+    advice = _advice("imaps", 993)
+    assert any("openssl s_client" in c.command for c in advice.commands)
+
+
+def test_pop3_cleartext_uses_netcat():
+    advice = _advice("pop3", 110)
+    assert any(c.command.startswith("nc ") for c in advice.commands)
+
+
+def test_telnet_playbook_warns_about_cleartext():
+    advice = _advice("telnet", 23)
+    assert "Telnet" in advice.what
+    assert "clear text" in " ".join(advice.notes)
+
+
+def test_vnc_playbook():
+    advice = _advice("vnc", 5900)
+    assert "VNC" in advice.what
+    assert any("vncviewer" in c.command for c in advice.commands)
+
+
+def test_rpcbind_playbook_points_at_nfs():
+    advice = _advice("rpcbind", 111)
+    assert "rpcbind" in advice.what
+    assert any("showmount" in c.command for c in advice.commands)
+    assert "mount -t nfs" in " ".join(advice.notes)
+
+
+def test_finger_playbook_is_about_usernames():
+    advice = _advice("finger", 79)
+    assert "finger" in advice.what
+    assert any("finger @10.10.10.5" in c.command for c in advice.commands)
+
+
+def test_snmp_playbook_mentions_community_strings():
+    advice = _advice("snmp", 161, protocol="udp")
+    assert "SNMP" in advice.what
+    assert "public" in " ".join(advice.checks)
+    assert any("snmpwalk" in c.command for c in advice.commands)
+
+
+def test_database_version_still_only_a_lead():
+    advice = _advice("mysql", 3306, product="MySQL", version="5.7.30")
+    joined = " ".join(advice.notes)
+    assert "searchsploit" in joined
+    assert "lead to verify" in joined
+    assert "vulnerable" not in joined.lower()
+
+
+def test_new_playbooks_carry_the_guessed_caution():
+    advice = guidance.guidance_for(TARGET, _port(service="mysql", port=3306, method="table"))
+    assert advice.caution is not None
