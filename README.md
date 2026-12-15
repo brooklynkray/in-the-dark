@@ -1,13 +1,18 @@
-# In the Dark
+<p align="center">
+  <img src="docs/images/banner.png" alt="In the Dark - guided security reconnaissance and enumeration">
+</p>
 
-[![tests](https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml/badge.svg)](https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml)
-![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+<p align="center">
+  <a href="https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml"><img src="https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
+  <a href="https://github.com/brooklynkray/in-the-dark/releases/latest"><img src="https://img.shields.io/github/v/release/brooklynkray/in-the-dark" alt="latest release"></a>
+</p>
 
-A guided reconnaissance and enumeration tool for security learners. It runs Nmap for you, explains what it found, tells you where to look next, helps you explore web services, and turns your notes into a report.
-
-Built for authorised labs such as TryHackMe and Hack The Box.
-
-![Where to look next: advice for an exposed AJP port next to Tomcat 9.0.7](docs/images/where-to-look-next.png)
+<p align="center">
+  A guided recon tool for security learners. It runs Nmap for you, explains what it found,<br>
+  tells you where to look next, helps you explore web services, and turns your notes into a report.<br>
+  <sub>Built for authorised labs such as TryHackMe and Hack The Box.</sub>
+</p>
 
 ## Why
 
@@ -20,6 +25,8 @@ Most recon tools print output and leave you to work out what it means. In the Da
 Every command is shown in full before it runs, and nothing runs without your say-so, so you learn the real tools rather than hiding behind this one.
 
 ## What it does
+
+![Where to look next: advice for an exposed AJP port next to Tomcat 9.0.7](docs/images/where-to-look-next.png)
 
 1. **Guided Nmap scan.** Enter a target (IPv4, IPv6 or hostname), then answer plain questions: scan technique, host discovery, port scope, service and OS detection, timing. Review the exact command and approve it. Results are parsed from Nmap's XML and saved as JSON in `results/`.
 2. **Where to look next.** Each open port gets advice: what the service is, why it matters, what to check, and suggested commands, with a note if a tool isn't installed. It also connects ports: an AJP port next to an old Tomcat gets a Ghostcat lead, and SMB on 139 and 445 is advised once. Version matches are always presented as leads to verify, never as confirmed vulnerabilities.
