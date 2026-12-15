@@ -47,6 +47,27 @@ class Fact:
     command: str | None = None
 
 
+def collapse_repeated_cert(fact, label, seen):
+    """
+    Avoid repeating one TLS certificate's name list on every port.
+
+    A server with a single SAN certificate presents it on each of its TLS
+    ports, so the same long list of names would otherwise appear once per
+    port. Called for each fact in port order, with `seen` a dict the
+    caller carries across ports: the first port to show a certificate
+    keeps the full fact; a later port that shows the exact same text gets
+    a short pointer back to it. `label` is the current port's label (e.g.
+    "443/tcp"). Non-certificate facts are returned unchanged.
+    """
+    if fact.script != "ssl-cert":
+        return fact
+    first = seen.get(fact.text)
+    if first is not None:
+        return Fact("ssl-cert", f"Same TLS certificate as {first} (names listed above).")
+    seen[fact.text] = label
+    return fact
+
+
 def _script(port_or_host_scripts, script_id):
     for script in port_or_host_scripts:
         if script.id == script_id:

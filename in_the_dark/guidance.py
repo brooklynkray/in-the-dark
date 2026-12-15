@@ -248,6 +248,48 @@ def _http_guidance(target: str, port: PortResult) -> Guidance:
     )
 
 
+def _tcpwrapped_guidance(target: str, port: PortResult) -> Guidance:
+    """
+    "tcpwrapped" is not a service. It is what Nmap reports when the TCP
+    handshake succeeds but the port closes the connection before sending
+    anything, so Nmap cannot identify it. Explaining that - and the usual
+    causes - is far more useful than treating the word as a product name.
+    """
+    checks = [
+        "Try connecting with TLS rather than plain text: many "
+        "\"tcpwrapped\" ports are really an encrypted service (port 465, "
+        "for example, is usually SMTP over TLS).",
+        "Match the port number to its usual service (465 SMTPS, 636 "
+        "LDAPS, and so on) and test that protocol directly.",
+        "If it keeps closing the connection, it may be filtered by a "
+        "firewall or tcpwrapper to certain clients - note it and move on.",
+    ]
+    commands = ()
+    if port.protocol == "tcp":
+        commands = (
+            SuggestedCommand(
+                f"openssl s_client -connect {target}:{port.port}",
+                "connect with TLS and read any banner or certificate",
+                "openssl",
+            ),
+        )
+    return Guidance(
+        what=(
+            "Not a real service: Nmap could open the port but it closed "
+            "the connection before identifying itself (Nmap calls this "
+            "\"tcpwrapped\")."
+        ),
+        why=(
+            "Something is listening, since the TCP handshake worked, but it "
+            "hung up before sending a banner. That usually means a firewall "
+            "or tcpwrapper is restricting who may talk to it, or the service "
+            "speaks TLS or another protocol the client must start first."
+        ),
+        checks=tuple(checks),
+        commands=commands,
+    )
+
+
 def _generic_guidance(target: str, port: PortResult) -> Guidance:
     """
     Fallback for any open service without its own producer yet, so no
@@ -256,6 +298,9 @@ def _generic_guidance(target: str, port: PortResult) -> Guidance:
     behaviour, and treat a known version as a lead.
     """
     service = port.service or "unknown"
+
+    if service == "tcpwrapped":
+        return _tcpwrapped_guidance(target, port)
 
     if _was_guessed(port):
         identify = (
@@ -1171,16 +1216,19 @@ def domain_controller_note(ports) -> str | None:
 
 def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
     """
-    Guidance for every open port of a scan, with two scan-wide touches
+    Guidance for every open port of a scan, with three scan-wide touches
     that per-port guidance can't make:
 
     - SMB on both 139 and 445 is one service: the second port points to
       the first instead of repeating it.
     - AJP gets a Ghostcat lead from the Tomcat version Nmap found on
       another port, if there is one.
+    - A TLS certificate shown on more than one port is listed in full
+      once; later ports point back to it instead of repeating the names.
     """
     entries = []
     first_by_producer = {}
+    seen_cert_texts = {}
 
     tomcat = [
         p for p in ports
@@ -1205,7 +1253,11 @@ def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
         if producer is _ajp_guidance and tomcat:
             advice = _with_ghostcat_lead(advice, tomcat[0])
 
-        facts = script_facts.for_port(target, port)
+        label = f"{port.port}/{port.protocol}"
+        facts = [
+            script_facts.collapse_repeated_cert(fact, label, seen_cert_texts)
+            for fact in script_facts.for_port(target, port)
+        ]
         if facts:
             advice = dataclasses.replace(advice, facts=tuple(facts))
 
