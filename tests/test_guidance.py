@@ -7,6 +7,8 @@ present or not, TLS or not, the port number), and it never claims more
 certainty than that evidence supports.
 """
 
+import pytest
+
 import guidance
 import results
 
@@ -211,3 +213,89 @@ def test_every_new_producer_warns_when_the_service_was_guessed():
         )
         assert advice.caution is not None
         assert "guessed from the port number" in advice.caution
+
+
+# ---------------------------------------------------------------------------
+# AJP and Ghostcat
+# ---------------------------------------------------------------------------
+
+def test_ajp_gets_its_own_guidance():
+    advice = guidance.guidance_for(
+        TARGET, _port(service="ajp13", port=8009, product="Apache Jserv", method="probed")
+    )
+    assert "AJP" in advice.what
+    assert "Ghostcat" in advice.why
+    assert any("ajp-methods" in c.command for c in advice.commands)
+    assert "vulnerable" not in " ".join(advice.notes).lower()
+
+
+@pytest.mark.parametrize("version, expected", [
+    ("9.0.7", True), ("9.0.30", True), ("9.0.31", False), ("9.0.98", False),
+    ("8.5.50", True), ("8.5.51", False), ("8.0.53", True),
+    ("7.0.99", True), ("7.0.100", False),
+    ("10.1.20", None), (None, None), ("", None), ("unknown", None),
+])
+def test_ghostcat_range(version, expected):
+    assert guidance.ghostcat_range(version) is expected
+
+
+def _scan_wide(*ports):
+    return guidance.guidance_for_ports(TARGET, ports)
+
+
+AJP = dict(service="ajp13", port=8009, product="Apache Jserv", method="probed")
+
+
+def test_ajp_next_to_an_affected_tomcat_gets_a_lead_to_verify():
+    entries = _scan_wide(
+        _port(**AJP),
+        _port(port=8080, product="Apache Tomcat", version="9.0.7", method="probed"),
+    )
+    lead = " ".join(entries[0].advice.notes)
+    assert "Tomcat 9.0.7 on 8080/tcp is in the Ghostcat-affected range" in lead
+    assert "not a confirmed vulnerability" in lead
+
+
+def test_ajp_next_to_a_patched_tomcat_says_unlikely():
+    entries = _scan_wide(
+        _port(**AJP),
+        _port(port=8080, product="Apache Tomcat", version="9.0.98", method="probed"),
+    )
+    assert "Ghostcat is unlikely" in " ".join(entries[0].advice.notes)
+
+
+def test_ajp_without_tomcat_gets_no_lead():
+    entries = _scan_wide(_port(**AJP))
+    assert entries[0].advice.notes == ()
+
+
+# ---------------------------------------------------------------------------
+# SMB on two ports is one service
+# ---------------------------------------------------------------------------
+
+SMB_139 = dict(service="netbios-ssn", port=139, product="Samba smbd", version="4", method="probed")
+SMB_445 = dict(service="netbios-ssn", port=445, product="Samba smbd", version="4", method="probed")
+
+
+def test_smb_on_139_and_445_is_advised_once():
+    entries = _scan_wide(_port(**SMB_139), _port(**SMB_445))
+    assert entries[0].advice is not None and entries[0].same_as is None
+    assert entries[1].advice is None and entries[1].same_as.port == 139
+
+
+def test_web_ports_are_never_merged():
+    entries = _scan_wide(_port(port=80), _port(port=8080))
+    assert all(entry.advice is not None for entry in entries)
+
+
+def test_closed_ports_are_skipped_scan_wide():
+    entries = _scan_wide(_port(state="closed"), _port(port=8080))
+    assert [entry.port.port for entry in entries] == [8080]
+
+
+def test_display_points_the_second_smb_port_to_the_first(capsys):
+    import main
+    main.display_guidance(TARGET, [_port(**SMB_139), _port(**SMB_445)])
+    output = capsys.readouterr().out
+    assert output.count("Windows file sharing") == 1
+    assert "Same service as 139/tcp" in output

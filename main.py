@@ -797,21 +797,25 @@ def display_guidance(target, ports):
     example commands.
     """
 
-    entries = [
-        (port, guidance.guidance_for(target, port))
-        for port in ports
-        if port.state == "open"
-    ]
-    entries = [(port, advice) for port, advice in entries if advice is not None]
+    entries = guidance.guidance_for_ports(target, ports)
 
     if not entries:
         return
 
     cli.subsection("Where to look next")
 
-    for port, advice in entries:
+    for entry in entries:
+        port, advice = entry.port, entry.advice
         print()
         cli.line(format_port_line(port))
+
+        if entry.same_as is not None:
+            same = entry.same_as
+            cli.info(
+                f"Same service as {same.port}/{same.protocol} - see the "
+                "advice above. SMB often listens on both ports."
+            )
+            continue
 
         cli.field("What it is", advice.what, width=16)
         cli.field("Why it matters", advice.why, width=16)

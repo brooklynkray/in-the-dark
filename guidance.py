@@ -43,6 +43,8 @@ Design, and the reasons for it:
   time on the machine actually running In the Dark.
 """
 
+import dataclasses
+import re
 from dataclasses import dataclass
 
 from results import PortResult
@@ -384,6 +386,69 @@ def _smb_guidance(target: str, port: PortResult) -> Guidance:
     )
 
 
+# Ghostcat (CVE-2020-1938) was fixed in these Tomcat releases; each
+# branch before them is affected. Used only to phrase a lead.
+_GHOSTCAT_FIXED = {7: (7, 0, 100), 8: (8, 5, 51), 9: (9, 0, 31)}
+
+
+def ghostcat_range(version: str | None) -> bool | None:
+    """
+    True if a Tomcat version string falls in the Ghostcat-affected
+    range, False if it is at or past the fix, None if it can't be told
+    (no version, an unusual format, or a branch not listed).
+    """
+    if not version:
+        return None
+    match = re.match(r"(\d+)\.(\d+)\.(\d+)", version)
+    if not match:
+        return None
+    parts = tuple(int(part) for part in match.groups())
+    fixed = _GHOSTCAT_FIXED.get(parts[0])
+    if fixed is None:
+        return None
+    if parts[0] == 8 and parts[1] != 5:
+        return True if parts[1] < 5 else None
+    return parts < fixed
+
+
+def _ajp_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what=(
+            "Apache JServ Protocol (AJP) - the back channel Tomcat uses to "
+            "talk to a front-end web server."
+        ),
+        why=(
+            "It is meant to stay internal. Exposed, it talks straight to "
+            "Tomcat, and older Tomcat versions are affected by Ghostcat "
+            "(CVE-2020-1938), which can read files from the web app such "
+            "as WEB-INF/web.xml - a common place for credentials."
+        ),
+        checks=(
+            "Find the Tomcat version - usually on the HTTP port next to it "
+            "(often 8080). Ghostcat affects Tomcat before 9.0.31, 8.5.51 "
+            "and 7.0.100.",
+            "If the version is in that range, test for Ghostcat by trying "
+            "to read WEB-INF/web.xml.",
+            "Look for credentials in anything you can read, and try them on "
+            "the Tomcat manager (/manager/html).",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"nmap -p {port.port} --script ajp-methods,ajp-headers {target}",
+                "check the AJP service with Nmap's own AJP scripts",
+                "nmap",
+            ),
+            SuggestedCommand(
+                "searchsploit ghostcat",
+                "find public Ghostcat exploits to read and verify",
+                "searchsploit",
+            ),
+        ),
+        notes=(),
+        caution=_guessed_caution(port, "AJP"),
+    )
+
+
 def _ssh_guidance(target: str, port: PortResult) -> Guidance:
     notes = []
     lead = _searchsploit_lead(port)
@@ -463,6 +528,7 @@ _SERVICE_PRODUCERS = (
     (_HTTP_SERVICES, _http_guidance),
     ({"ftp"}, _ftp_guidance),
     ({"microsoft-ds", "netbios-ssn", "smb"}, _smb_guidance),
+    ({"ajp13", "ajp"}, _ajp_guidance),
     ({"ssh"}, _ssh_guidance),
     ({"domain", "dns"}, _dns_guidance),
 )
@@ -487,3 +553,84 @@ def guidance_for(target: str, port: PortResult) -> Guidance | None:
     service = (port.service or "").lower()
     producer = _PRODUCERS.get(service, _generic_guidance)
     return producer(target, port)
+
+
+@dataclass(frozen=True)
+class PortGuidance:
+    """
+    Guidance for one port in the context of the whole scan. When
+    `same_as` is set, this port is another way into a service already
+    covered (SMB on 139 and 445) and `advice` is None.
+    """
+
+    port: PortResult
+    advice: Guidance | None
+    same_as: PortResult | None = None
+
+
+# Services that commonly listen on more than one port at once, where
+# the advice for the second port would only repeat the first.
+_SHARED_SERVICE_PRODUCERS = (_smb_guidance,)
+
+
+def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
+    """
+    Guidance for every open port of a scan, with two scan-wide touches
+    that per-port guidance can't make:
+
+    - SMB on both 139 and 445 is one service: the second port points to
+      the first instead of repeating it.
+    - AJP gets a Ghostcat lead from the Tomcat version Nmap found on
+      another port, if there is one.
+    """
+    entries = []
+    first_by_producer = {}
+
+    tomcat = [
+        p for p in ports
+        if p.state == "open" and p.product and "tomcat" in p.product.lower()
+    ]
+
+    for port in ports:
+        if port.state != "open":
+            continue
+
+        producer = _PRODUCERS.get((port.service or "").lower(), _generic_guidance)
+
+        if producer in _SHARED_SERVICE_PRODUCERS:
+            first = first_by_producer.get(producer)
+            if first is not None:
+                entries.append(PortGuidance(port, None, same_as=first))
+                continue
+            first_by_producer[producer] = port
+
+        advice = producer(target, port)
+
+        if producer is _ajp_guidance and tomcat:
+            advice = _with_ghostcat_lead(advice, tomcat[0])
+
+        entries.append(PortGuidance(port, advice))
+
+    return entries
+
+
+def _with_ghostcat_lead(advice: Guidance, tomcat: PortResult) -> Guidance:
+    where = f"{tomcat.port}/{tomcat.protocol}"
+    in_range = ghostcat_range(tomcat.version)
+    if in_range is True:
+        lead = (
+            f"Tomcat {tomcat.version} on {where} is in the Ghostcat-affected "
+            "range. That makes this AJP port a strong lead to verify - not "
+            "a confirmed vulnerability: distributions sometimes backport fixes."
+        )
+    elif in_range is False:
+        lead = (
+            f"Tomcat {tomcat.version} on {where} is at or past the Ghostcat "
+            "fix, so Ghostcat is unlikely here. AJP is still worth checking."
+        )
+    else:
+        lead = (
+            f"Tomcat is running on {where}, but its version couldn't be "
+            "matched to the Ghostcat range - find the exact version first."
+        )
+    return dataclasses.replace(advice, notes=advice.notes + (lead,))
