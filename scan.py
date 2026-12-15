@@ -45,6 +45,7 @@ FLAG_TIMING_T4 = "-T4"
 FLAG_TIMING_T5 = "-T5"
 FLAG_TECHNIQUE_CONNECT = "-sT"
 FLAG_TECHNIQUE_SYN = "-sS"
+FLAG_UDP_SCAN = "-sU"
 FLAG_OS_DETECTION = "-O"
 FLAG_CUSTOM_PORTS = "-p"
 FLAG_XML_OUTPUT = "-oX"
@@ -144,6 +145,7 @@ class ScanConfig:
     timing: Timing = Timing.T3
     technique: Technique = Technique.CONNECT
     os_detection: bool = False
+    udp_scan: bool = False
     skip_host_discovery: bool = False
     custom_ports: str | None = None
     xml_output_path: str | None = None
@@ -252,6 +254,22 @@ OS_DETECTION_INFO = CapabilityInfo(
          "error. Even with privileges, results are a best guess and "
          "are most reliable when the scan found at least one open "
          "and one closed port to compare.",
+)
+
+UDP_SCAN_INFO = CapabilityInfo(
+    name="UDP scan",
+    what="Also scans UDP ports (-sU), on top of the TCP scan. Some "
+         "important services - DNS, SNMP, TFTP, NetBIOS, VPNs - listen "
+         "on UDP and never appear in a normal (TCP-only) scan.",
+    why="Catches services a TCP scan cannot see. SNMP with a default "
+        "community string, in particular, can hand over a huge amount "
+        "about a host.",
+    flag=FLAG_UDP_SCAN,
+    cost="Much slower than TCP: UDP gives no clear 'closed' signal, so "
+         "Nmap waits on every port. Keep the port scope small (Common) "
+         "when using it, and expect many ports to read 'open|filtered' "
+         "(no reply - could be either). Needs the same root privileges "
+         "as a SYN scan.",
 )
 
 HOST_DISCOVERY_INFO = CapabilityInfo(
@@ -411,6 +429,7 @@ def build_argv(target_info, scan_config):
         0. sudo -n --, only if run_with_sudo is set (see below)
         1. nmap
         2. scan technique
+        2a. UDP scan (-sU), if enabled - additive, joins the technique
         3. skip host discovery (-Pn), if enabled
         4. port-scope option, if one exists
         5. service/version detection, if enabled
@@ -462,6 +481,12 @@ def build_argv(target_info, scan_config):
         argv.append(FLAG_TECHNIQUE_CONNECT)
     elif scan_config.technique == Technique.SYN:
         argv.append(FLAG_TECHNIQUE_SYN)
+
+    # UDP is additive: it joins the TCP technique rather than replacing
+    # it, so the scan covers both (nmap -sT -sU / -sS -sU). Like SYN and
+    # OS detection it needs raw-packet privileges.
+    if scan_config.udp_scan:
+        argv.append(FLAG_UDP_SCAN)
 
     if scan_config.skip_host_discovery:
         argv.append(FLAG_SKIP_HOST_DISCOVERY)

@@ -613,3 +613,33 @@ def test_default_scripts_can_be_turned_off():
 def test_default_scripts_never_add_a_named_script():
     argv = scan.build_argv(make_target("10.10.10.5"), scan.ScanConfig())
     assert not any(part.startswith("--script") for part in argv)
+
+
+# ---------------------------------------------------------------------------
+# UDP scan (-sU), additive to the TCP technique
+# ---------------------------------------------------------------------------
+
+def test_udp_scan_is_off_by_default():
+    assert "-sU" not in scan.build_argv(make_target("10.10.10.5"), scan.ScanConfig())
+
+
+def test_udp_scan_joins_the_connect_technique():
+    argv = scan.build_argv(make_target("10.10.10.5"), scan.ScanConfig(udp_scan=True))
+    assert argv[:3] == ["nmap", "-sT", "-sU"]
+
+
+def test_udp_scan_joins_the_syn_technique():
+    argv = scan.build_argv(
+        make_target("10.10.10.5"),
+        scan.ScanConfig(technique=scan.Technique.SYN, udp_scan=True),
+    )
+    assert argv[:3] == ["nmap", "-sS", "-sU"]
+
+
+def test_udp_sits_right_after_the_tcp_technique_and_before_ports():
+    argv = scan.build_argv(
+        make_target("10.10.10.5"),
+        scan.ScanConfig(udp_scan=True, port_scope=scan.PortScope.COMMON),
+    )
+    assert argv.index("-sU") == argv.index("-sT") + 1
+    assert argv.index("-sU") < argv.index("-F")
