@@ -236,6 +236,30 @@ def _get(data, key, kind, *, optional=False, where="record"):
     return clean_text(value) if kind is str else value
 
 
+def _scripts_from_list(items, where):
+    """
+    Rebuild script results. Output keeps its line breaks (they carry
+    meaning in script output), but every line is cleaned like any
+    other text from the file, and the caps from results.py apply
+    again, since the file may have been edited.
+    """
+
+    if items is None:
+        return ()
+    if not isinstance(items, list):
+        raise RecordError(f"{where}: 'scripts' should be a list")
+
+    scripts = []
+    for item in items[:results.MAX_SCRIPTS]:
+        script_id = _get(item, "id", str, where=f"{where} script")
+        if not isinstance(item.get("output"), str):
+            raise RecordError(f"{where} script: 'output' should be text")
+        output = item["output"][:results.MAX_SCRIPT_OUTPUT + 40]
+        output = "\n".join(clean_text(line) for line in output.split("\n"))
+        scripts.append(results.ScriptResult(id=script_id, output=output))
+    return tuple(scripts)
+
+
 def _port_from_dict(data):
     where = "port entry"
     number = _get(data, "port", int, where=where)
@@ -260,6 +284,7 @@ def _port_from_dict(data):
         confidence=confidence,
         cpes=tuple(clean_text(cpe) for cpe in cpes),
         reason=_get(data, "reason", str, optional=True, where=where),
+        scripts=_scripts_from_list(data.get("scripts"), where),
     )
 
 
@@ -302,6 +327,7 @@ def _host_from_dict(data):
         hostnames=_list_of(data, "hostnames", hostname),
         os_matches=_list_of(data, "os_matches", os_match),
         extra_ports=_list_of(data, "extra_ports", extra_ports),
+        host_scripts=_scripts_from_list(data.get("host_scripts"), "host"),
     )
 
 

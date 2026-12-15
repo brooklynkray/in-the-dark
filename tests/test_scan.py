@@ -84,7 +84,7 @@ def test_custom_ports_flag_and_value_sit_in_port_scope_position():
         timing=scan.Timing.T4,
     )
     argv = scan.build_argv(make_target("10.10.10.5"), config)
-    assert argv == ["nmap", "-sT", "-p", "80,443", "-sV", "-T4", "10.10.10.5"]
+    assert argv == ["nmap", "-sT", "-p", "80,443", "-sV", "-sC", "-T4", "10.10.10.5"]
 
 
 def test_custom_ports_value_is_its_own_element_not_fused_with_flag():
@@ -177,7 +177,7 @@ def test_os_detection_flag_sits_after_service_detection_and_before_timing():
         service_detection=True, os_detection=True, timing=scan.Timing.T4
     )
     argv = scan.build_argv(make_target("10.10.10.5"), config)
-    assert argv == ["nmap", "-sT", "-sV", "-O", "-T4", "10.10.10.5"]
+    assert argv == ["nmap", "-sT", "-sV", "-sC", "-O", "-T4", "10.10.10.5"]
 
 
 # ---------------------------------------------------------------------------
@@ -204,9 +204,9 @@ def test_t3_emits_no_explicit_timing_flag():
 
 
 @pytest.mark.parametrize("timing,expected", [
-    (scan.Timing.T0, ["nmap", "-sT", "-p-", "-sV", "-T0", "10.10.10.5"]),
-    (scan.Timing.T3, ["nmap", "-sT", "-p-", "-sV", "10.10.10.5"]),
-    (scan.Timing.T5, ["nmap", "-sT", "-p-", "-sV", "-T5", "10.10.10.5"]),
+    (scan.Timing.T0, ["nmap", "-sT", "-p-", "-sV", "-sC", "-T0", "10.10.10.5"]),
+    (scan.Timing.T3, ["nmap", "-sT", "-p-", "-sV", "-sC", "10.10.10.5"]),
+    (scan.Timing.T5, ["nmap", "-sT", "-p-", "-sV", "-sC", "-T5", "10.10.10.5"]),
 ])
 def test_timing_flag_sits_after_service_detection_and_before_target(
     timing, expected
@@ -251,7 +251,7 @@ def test_technique_flag_sits_immediately_after_nmap():
         timing=scan.Timing.T4,
     )
     argv = scan.build_argv(make_target("10.10.10.5"), config)
-    assert argv == ["nmap", "-sS", "-p-", "-sV", "-T4", "10.10.10.5"]
+    assert argv == ["nmap", "-sS", "-p-", "-sV", "-sC", "-T4", "10.10.10.5"]
 
 
 # ---------------------------------------------------------------------------
@@ -282,7 +282,7 @@ def test_xml_output_path_flag_and_value_sit_immediately_before_target():
     )
     argv = scan.build_argv(make_target("10.10.10.5"), config)
     assert argv == [
-        "nmap", "-sT", "-p-", "-sV", "-T4", "-oX", "/tmp/scan.xml",
+        "nmap", "-sT", "-p-", "-sV", "-sC", "-T4", "-oX", "/tmp/scan.xml",
         "10.10.10.5",
     ]
 
@@ -334,7 +334,8 @@ def test_port_scope_and_service_detection_combinations(
     port_scope, service_detection, expected
 ):
     config = scan.ScanConfig(
-        port_scope=port_scope, service_detection=service_detection
+        port_scope=port_scope, service_detection=service_detection,
+        default_scripts=False,
     )
     assert scan.build_argv(make_target("10.10.10.5"), config) == expected
 
@@ -495,7 +496,7 @@ def test_skip_host_discovery_true_emits_dash_Pn_right_after_technique():
         timing=scan.Timing.T4,
     )
     argv = scan.build_argv(make_target("10.10.10.5"), config)
-    assert argv == ["nmap", "-sT", "-Pn", "-p-", "-sV", "-T4", "10.10.10.5"]
+    assert argv == ["nmap", "-sT", "-Pn", "-p-", "-sV", "-sC", "-T4", "10.10.10.5"]
 
 
 def test_advertised_host_discovery_flag_matches_emitted_flag():
@@ -519,7 +520,7 @@ def make_hostname(resolved_addresses):
 
 def test_ipv6_address_target_emits_dash_6():
     argv = scan.build_argv(make_target("2001:db8::10", "IPv6"), scan.ScanConfig())
-    assert argv == ["nmap", "-sT", "-sV", "-6", "2001:db8::10"]
+    assert argv == ["nmap", "-sT", "-sV", "-sC", "-6", "2001:db8::10"]
 
 
 def test_ipv4_address_target_never_emits_dash_6():
@@ -550,7 +551,7 @@ def test_dash_6_sits_after_timing_and_before_xml_output():
     )
     argv = scan.build_argv(make_target("2001:db8::10", "IPv6"), config)
     assert argv == [
-        "nmap", "-sT", "-sV", "-T4", "-6", "-oX", "/tmp/scan.xml",
+        "nmap", "-sT", "-sV", "-sC", "-T4", "-6", "-oX", "/tmp/scan.xml",
         "2001:db8::10",
     ]
 
@@ -591,3 +592,24 @@ def test_with_sudo_the_target_stays_last_and_after_the_option_terminator():
     assert argv.count("--") == 1
     assert argv.index("--") < argv.index("nmap")
     assert argv[-1] == "scanme.example.com"
+
+
+# ---------------------------------------------------------------------------
+# Default scripts (-sC)
+# ---------------------------------------------------------------------------
+
+def test_default_scripts_are_on_by_default_like_nmap_sc_sv():
+    argv = scan.build_argv(make_target("10.10.10.5"), scan.ScanConfig())
+    assert argv == ["nmap", "-sT", "-sV", "-sC", "10.10.10.5"]
+
+
+def test_default_scripts_can_be_turned_off():
+    argv = scan.build_argv(
+        make_target("10.10.10.5"), scan.ScanConfig(default_scripts=False)
+    )
+    assert "-sC" not in argv
+
+
+def test_default_scripts_never_add_a_named_script():
+    argv = scan.build_argv(make_target("10.10.10.5"), scan.ScanConfig())
+    assert not any(part.startswith("--script") for part in argv)

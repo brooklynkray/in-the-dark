@@ -57,7 +57,8 @@ about a finding, not just what fits on one display line:
   "probed" = a real -sV probe matched, "table" = just looked up from
   the port number) and its confidence, extra info, SSL/TLS tunnel,
   and CPE identifiers (standard product names, useful for matching
-  against vulnerability data later)
+  against vulnerability data later), plus Nmap script results (-sC),
+  capped in size because they reflect the target's own responses
 - per host: addresses, hostnames, OS guesses, and the "Not shown: N
   closed/filtered ports" summary Nmap uses instead of listing every
   uninteresting port
@@ -75,6 +76,21 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
 
+# Script output reflects the target's own responses, so it is capped:
+# a hostile service can't flood the screen, the results file or a
+# report through one script.
+MAX_SCRIPT_OUTPUT = 4000
+MAX_SCRIPTS = 50
+
+
+@dataclass(frozen=True)
+class ScriptResult:
+    """One Nmap script's result: its id (e.g. "ftp-anon") and output."""
+
+    id: str
+    output: str
+
+
 @dataclass(frozen=True)
 class PortResult:
     port: int
@@ -89,6 +105,7 @@ class PortResult:
     confidence: int | None = None
     cpes: tuple[str, ...] = ()
     reason: str | None = None
+    scripts: tuple[ScriptResult, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -120,6 +137,7 @@ class HostResult:
     hostnames: tuple[str, ...] = ()
     os_matches: tuple[OsMatch, ...] = ()
     extra_ports: tuple[ExtraPorts, ...] = ()
+    host_scripts: tuple[ScriptResult, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -288,6 +306,11 @@ def _parse_host(host_element):
                     accuracy=_int_or_none(match_element.get("accuracy")),
                 ))
 
+    host_scripts = ()
+    hostscript_element = host_element.find("hostscript")
+    if hostscript_element is not None:
+        host_scripts = _parse_scripts(hostscript_element)
+
     return HostResult(
         status=status,
         ports=tuple(ports),
@@ -296,7 +319,29 @@ def _parse_host(host_element):
         hostnames=tuple(hostnames),
         os_matches=tuple(os_matches),
         extra_ports=tuple(extra_ports),
+        host_scripts=host_scripts,
     )
+
+
+def _parse_scripts(parent):
+    """
+    Parse the <script id=... output=...> children of a <port> or
+    <hostscript> element. Only the id and the human-readable output
+    are kept; the structured <elem>/<table> children differ for every
+    script and aren't needed. Output is capped (see MAX_SCRIPT_OUTPUT).
+    """
+
+    scripts = []
+    for script_element in parent.findall("script")[:MAX_SCRIPTS]:
+        script_id = script_element.get("id")
+        output = script_element.get("output")
+        if not script_id or output is None:
+            continue
+        output = output.strip("\n")
+        if len(output) > MAX_SCRIPT_OUTPUT:
+            output = output[:MAX_SCRIPT_OUTPUT] + "\n[output cut short]"
+        scripts.append(ScriptResult(id=script_id, output=output))
+    return tuple(scripts)
 
 
 def _parse_port(port_element):
@@ -352,4 +397,5 @@ def _parse_port(port_element):
         confidence=confidence,
         cpes=cpes,
         reason=state_element.get("reason"),
+        scripts=_parse_scripts(port_element),
     )

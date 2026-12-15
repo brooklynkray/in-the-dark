@@ -16,6 +16,7 @@ import ports
 import report
 import results
 import scan
+import script_facts
 import storage
 import target
 import web
@@ -232,6 +233,34 @@ def ask_service_detection(default):
         cli.warning("Invalid choice. Please enter y or n.")
 
 
+def ask_default_scripts(default):
+    """Ask whether to run Nmap's default scripts (-sC); returns a bool."""
+
+    cli.subsection("Default scripts")
+
+    info = scan.DEFAULT_SCRIPTS_INFO
+    cli.info(f"{info.what} {info.why}")
+    cli.info(f"Cost: {info.cost}")
+
+    default_label = "Y" if default else "N"
+
+    while True:
+        choice = input(
+            f"Run default scripts (-sC)? [{default_label}] "
+        ).strip().lower()
+
+        if not choice:
+            return default
+
+        if choice in ("y", "yes"):
+            return True
+
+        if choice in ("n", "no"):
+            return False
+
+        cli.warning("Invalid choice. Please enter y or n.")
+
+
 def ask_os_detection(default):
     """
     Ask whether to enable OS detection (-O) and return a bool.
@@ -414,6 +443,7 @@ def get_scan_config_from_user(current=None):
         port_scope=port_scope,
         custom_ports=custom_ports,
         service_detection=ask_service_detection(defaults.service_detection),
+        default_scripts=ask_default_scripts(defaults.default_scripts),
         os_detection=ask_os_detection(defaults.os_detection),
         timing=ask_timing(defaults.timing),
     )
@@ -481,6 +511,9 @@ def display_scan_preview(target_info, scan_config, elevated):
     detection_label = "Enabled" if scan_config.service_detection else "Disabled"
     cli.list_items("Service/version detection", [detection_label])
 
+    scripts_label = "Enabled" if scan_config.default_scripts else "Disabled"
+    cli.list_items("Default scripts", [scripts_label])
+
     os_detection_label = "Enabled" if scan_config.os_detection else "Disabled"
     cli.list_items("OS detection", [os_detection_label])
 
@@ -493,6 +526,8 @@ def display_scan_preview(target_info, scan_config, elevated):
     purpose = f"{purpose} {port_info.why}"
     if scan_config.service_detection:
         purpose = f"{purpose} {scan.SERVICE_DETECTION_INFO.why}"
+    if scan_config.default_scripts:
+        purpose = f"{purpose} {scan.DEFAULT_SCRIPTS_INFO.why}"
     if scan_config.os_detection:
         purpose = f"{purpose} {scan.OS_DETECTION_INFO.why}"
     purpose = f"{purpose} {timing_info.why}"
@@ -775,10 +810,17 @@ def display_scan_results(scan_result, scan_config=None):
             "to a known operating system with enough confidence."
         )
 
+    with_scripts = [port for port in host.ports if script_facts.visible_scripts(port.scripts)]
+    if with_scripts or script_facts.visible_scripts(host.host_scripts):
+        cli.subsection("Script results")
+        for port in with_scripts:
+            _show_script_output(f"{port.port}/{port.protocol}", port.scripts)
+        _show_script_output("Host", host.host_scripts)
+
     guidance_target = addresses[0] if addresses else (
         host.hostnames[0] if host.hostnames else "<target>"
     )
-    display_guidance(guidance_target, host.ports)
+    display_guidance(guidance_target, host.ports, host)
 
 
 def _tool_installed(name):
@@ -786,7 +828,37 @@ def _tool_installed(name):
     return shutil.which(name) is not None
 
 
-def display_guidance(target, ports):
+def _show_facts(facts):
+    """Show what Nmap's scripts confirmed, with any follow-up command."""
+
+    if not facts:
+        return
+    print("Confirmed by Nmap's scripts:")
+    for fact in facts:
+        cli.success(f"{fact.text} ({fact.script})")
+        if fact.command:
+            cli.line(fact.command, indent=6)
+
+
+def _show_script_output(label, scripts, max_lines=8):
+    """Raw script output, a few lines per script, noise filtered out."""
+
+    scripts = script_facts.visible_scripts(scripts)
+    if not scripts:
+        return
+    cli.line(label)
+    for script in scripts:
+        lines = [line for line in script.output.split("\n") if line.strip()]
+        if not lines:
+            continue
+        cli.line(f"{script.id}: {lines[0].strip()}", indent=2)
+        for line in lines[1:max_lines]:
+            cli.line(line.rstrip(), indent=4)
+        if len(lines) > max_lines:
+            cli.line(f"... {len(lines) - max_lines} more line(s)", indent=4)
+
+
+def display_guidance(target, ports, host=None):
     """
     Show "where to look next" guidance for each open port, using the
     pure producers in guidance.py. This layer does the two things
@@ -804,6 +876,13 @@ def display_guidance(target, ports):
 
     cli.subsection("Where to look next")
 
+    if host is not None:
+        host_facts = script_facts.for_host(host)
+        if host_facts:
+            print()
+            cli.line("About the host")
+            _show_facts(host_facts)
+
     for entry in entries:
         port, advice = entry.port, entry.advice
         print()
@@ -819,6 +898,8 @@ def display_guidance(target, ports):
 
         cli.field("What it is", advice.what, width=16)
         cli.field("Why it matters", advice.why, width=16)
+
+        _show_facts(advice.facts)
 
         if advice.caution:
             cli.warning(advice.caution)

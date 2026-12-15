@@ -47,6 +47,7 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
+import script_facts
 from results import PortResult
 
 
@@ -85,6 +86,9 @@ class Guidance:
     commands: tuple[SuggestedCommand, ...] = ()
     notes: tuple[str, ...] = ()
     caution: str | None = None
+    # Things Nmap's scripts confirmed (script_facts.Fact), filled in by
+    # guidance_for_ports() - stronger than a version-based lead.
+    facts: tuple = ()
 
 
 # ---------------------------------------------------------------------------
@@ -608,6 +612,10 @@ def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
 
         if producer is _ajp_guidance and tomcat:
             advice = _with_ghostcat_lead(advice, tomcat[0])
+
+        facts = script_facts.for_port(target, port)
+        if facts:
+            advice = dataclasses.replace(advice, facts=tuple(facts))
 
         entries.append(PortGuidance(port, advice))
 

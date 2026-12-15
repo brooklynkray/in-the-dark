@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap scan, captured for tests -->
+<nmaprun scanner="nmap" args="nmap -sT -sC -sV -p 8765,631,5432 -oX scan.xml 127.0.0.1" start="1797366939" startstr="Tue Dec 15 20:35:39 2026" version="7.993" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="3" services="631,5432,8765"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<hosthint><status state="up" reason="unknown-response" reason_ttl="0"/>
+<address addr="127.0.0.1" addrtype="ipv4"/>
+<hostnames>
+</hostnames>
+</hosthint>
+<host starttime="1797366939" endtime="1797366946"><status state="up" reason="conn-refused" reason_ttl="0"/>
+<address addr="127.0.0.1" addrtype="ipv4"/>
+<hostnames>
+<hostname name="localhost" type="PTR"/>
+</hostnames>
+<ports><port protocol="tcp" portid="631"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ipp" product="CUPS" version="2.4" method="probed" conf="10"><cpe>cpe:/a:apple:cups:2.4</cpe></service><script id="http-server-header" output="CUPS/2.4 IPP/2.1"><elem>CUPS/2.4 IPP/2.1</elem>
+</script><script id="http-robots.txt" output="1 disallowed entry &#xa;/"/><script id="http-title" output="Home - CUPS 2.4.20"><elem key="title">Home - CUPS 2.4.20</elem>
+</script></port>
+<port protocol="tcp" portid="5432"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="postgresql" product="PostgreSQL DB" servicefp="SF-Port5432-TCP:V=7.993%I=7%D=12/15%Time=6B21A4A1%P=x86_64-pc-linux-gnu%r(SMBProgNeg,90,&quot;E\0\0\0\x8fSFATAL\0VFATAL\0C0A000\0Munsupported\x20frontend\x20protocol\x2065363\.19778:\x20server\x20supports\x203\.0\x20to\x203\.2\0Fbackend_startup\.c\0L756\0RProcessStartupPacket\0\0&quot;)%r(Kerberos,90,&quot;E\0\0\0\x8fSFATAL\0VFATAL\0C0A000\0Munsupported\x20frontend\x20protocol\x2027265\.28208:\x20server\x20supports\x203\.0\x20to\x203\.2\0Fbackend_startup\.c\0L756\0RProcessStartupPacket\0\0&quot;);" method="probed" conf="10"><cpe>cpe:/a:postgresql:postgresql</cpe></service><script id="fingerprint-strings" output="&#xa;  Kerberos: &#xa;    SFATAL&#xa;    VFATAL&#xa;    C0A000&#xa;    Munsupported frontend protocol 27265.28208: server supports 3.0 to 3.2&#xa;    Fbackend_startup.c&#xa;    L756&#xa;    RProcessStartupPacket&#xa;  SMBProgNeg: &#xa;    SFATAL&#xa;    VFATAL&#xa;    C0A000&#xa;    Munsupported frontend protocol 65363.19778: server supports 3.0 to 3.2&#xa;    Fbackend_startup.c&#xa;    L756&#xa;    RProcessStartupPacket"><elem key="Kerberos">&#xa;    SFATAL&#xa;    VFATAL&#xa;    C0A000&#xa;    Munsupported frontend protocol 27265.28208: server supports 3.0 to 3.2&#xa;    Fbackend_startup.c&#xa;    L756&#xa;    RProcessStartupPacket</elem>
+<elem key="SMBProgNeg">&#xa;    SFATAL&#xa;    VFATAL&#xa;    C0A000&#xa;    Munsupported frontend protocol 65363.19778: server supports 3.0 to 3.2&#xa;    Fbackend_startup.c&#xa;    L756&#xa;    RProcessStartupPacket</elem>
+</script></port>
+<port protocol="tcp" portid="8765"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="http" product="SimpleHTTPServer" version="0.6" extrainfo="Python 3.14.10" method="probed" conf="10"><cpe>cpe:/a:python:simplehttpserver:0.6</cpe></service><script id="http-robots.txt" output="2 disallowed entries &#xa;/admin/ /backup/"/><script id="http-title" output="Staff Portal"><elem key="title">Staff Portal</elem>
+</script><script id="http-server-header" output="SimpleHTTP/0.6 Python/3.14.10"><elem>SimpleHTTP/0.6 Python/3.14.10</elem>
+</script></port>
+</ports>
+<times srtt="15" rttvar="2116" to="100000"/>
+</host>
+<runstats><finished time="1797366946" timestr="Tue Dec 15 20:35:46 2026" summary="Nmap done at Tue Dec 15 20:35:46 2026; 1 IP address (1 host up) scanned in 6.56 seconds" elapsed="6.56" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

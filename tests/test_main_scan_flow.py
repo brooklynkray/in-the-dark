@@ -169,14 +169,15 @@ def test_ask_skip_host_discovery_rejects_invalid_input_then_accepts(monkeypatch)
 
 
 # ---------------------------------------------------------------------------
-# get_scan_config_from_user() - composing all six questions, with/without
+# get_scan_config_from_user() - composing all seven questions, with/without
 # a previous ScanConfig supplying the defaults. Questions are asked in
-# technique, host discovery, port scope, service detection, OS detection,
+# technique, host discovery, port scope, service detection, default
+# scripts, OS detection,
 # timing order.
 # ---------------------------------------------------------------------------
 
 def test_get_scan_config_from_user_defaults_to_scanconfig_defaults(monkeypatch):
-    queued_input(monkeypatch, ["", "", "", "", "", ""])
+    queued_input(monkeypatch, ["", "", "", "", "", "", ""])
     assert main.get_scan_config_from_user() == scan.ScanConfig()
 
 
@@ -189,9 +190,9 @@ def test_get_scan_config_from_user_uses_previous_config_as_default(monkeypatch):
         timing=scan.Timing.T1,
         skip_host_discovery=True,
     )
-    # Blank input on all six questions should preserve the previous
+    # Blank input on all seven questions should preserve the previous
     # answers, not fall back to scan.ScanConfig()'s built-in defaults.
-    queued_input(monkeypatch, ["", "", "", "", "", ""])
+    queued_input(monkeypatch, ["", "", "", "", "", "", ""])
     assert main.get_scan_config_from_user(previous) == previous
 
 
@@ -199,7 +200,7 @@ def test_get_scan_config_from_user_with_custom_port_scope(monkeypatch):
     # Technique and host discovery blank, port scope "4" (CUSTOM)
     # triggers the follow-up question, then service detection/OS
     # detection/timing blank.
-    queued_input(monkeypatch, ["", "", "4", "80,443", "", "", ""])
+    queued_input(monkeypatch, ["", "", "4", "80,443", "", "", "", ""])
     config = main.get_scan_config_from_user()
     assert config.port_scope == scan.PortScope.CUSTOM
     assert config.custom_ports == "80,443"
@@ -210,7 +211,7 @@ def test_get_scan_config_from_user_leaves_custom_ports_none_for_other_scopes(
 ):
     # Port scope "3" (ALL_TCP) never triggers the custom-ports
     # question, so no extra input is queued for it.
-    queued_input(monkeypatch, ["", "", "3", "", "", ""])
+    queued_input(monkeypatch, ["", "", "3", "", "", "", ""])
     config = main.get_scan_config_from_user()
     assert config.port_scope == scan.PortScope.ALL_TCP
     assert config.custom_ports is None
@@ -226,7 +227,7 @@ def test_get_scan_config_from_user_leaves_custom_ports_none_for_other_scopes(
 def test_accepting_default_configuration(monkeypatch):
     # Technique, host discovery, port scope, service detection, OS
     # detection, timing: all blank (default). Consent: "1" (yes).
-    queued_input(monkeypatch, ["", "", "", "", "", "", "1"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "1"])
     assert main.get_confirmed_scan_config(TARGET, elevated=True) == scan.ScanConfig()
 
 
@@ -234,7 +235,7 @@ def test_selecting_non_default_options_and_accepting(monkeypatch):
     # Technique: "2" (SYN). Skip host discovery: "y". Port scope: "3"
     # (ALL_TCP). Service detection: "n" (disabled). OS detection: "y"
     # (enabled). Timing: "6" (T5). Consent: "y".
-    queued_input(monkeypatch, ["2", "y", "3", "n", "y", "6", "y"])
+    queued_input(monkeypatch, ["2", "y", "3", "n", "", "y", "6", "y"])
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
     assert config == scan.ScanConfig(
         technique=scan.Technique.SYN,
@@ -254,7 +255,7 @@ def test_declining_and_reconfiguring_preserves_previous_selection(monkeypatch):
     # Consent: "1".
     queued_input(
         monkeypatch,
-        ["2", "y", "3", "n", "y", "2", "2", "", "", "", "", "", "", "1"],
+        ["2", "y", "3", "n", "", "y", "2", "2", "", "", "", "", "", "", "", "1"],
     )
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
     assert config == scan.ScanConfig(
@@ -274,7 +275,7 @@ def test_declining_and_deliberately_changing_one_answer(monkeypatch):
     # deliberately turn service detection off this time. Consent: "1".
     queued_input(
         monkeypatch,
-        ["", "", "3", "", "", "", "2", "", "", "", "n", "", "", "1"],
+        ["", "", "3", "", "", "", "", "2", "", "", "", "n", "", "", "", "1"],
     )
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
     assert config == scan.ScanConfig(
@@ -289,7 +290,7 @@ def test_declining_and_deliberately_changing_one_answer(monkeypatch):
 def test_selecting_custom_ports_and_accepting(monkeypatch):
     # Port scope: "4" (CUSTOM). Custom ports: "1-1024,3389". Everything
     # else blank/default. Consent: "1".
-    queued_input(monkeypatch, ["", "", "4", "1-1024,3389", "", "", "", "1"])
+    queued_input(monkeypatch, ["", "", "4", "1-1024,3389", "", "", "", "", "1"])
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
     assert config == scan.ScanConfig(
         port_scope=scan.PortScope.CUSTOM,
@@ -305,8 +306,8 @@ def test_declining_and_reconfiguring_preserves_custom_ports(monkeypatch):
     queued_input(
         monkeypatch,
         [
-            "", "", "4", "80,443", "", "", "", "2",   # pass 1 (8 answers)
-            "", "", "", "", "", "", "", "1",           # pass 2 (8 answers)
+            "", "", "4", "80,443", "", "", "", "", "2",  # pass 1 (9 answers)
+            "", "", "", "", "", "", "", "", "1",      # pass 2 (9 answers)
         ],
     )
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
@@ -323,8 +324,8 @@ def test_declining_and_switching_away_from_custom_resets_custom_ports(monkeypatc
     queued_input(
         monkeypatch,
         [
-            "", "", "4", "80,443", "", "", "", "2",  # pass 1 (8 answers)
-            "", "", "2", "", "", "", "1",             # pass 2 (7 answers)
+            "", "", "4", "80,443", "", "", "", "", "2",  # pass 1 (9 answers)
+            "", "", "2", "", "", "", "", "1",         # pass 2 (8 answers)
         ],
     )
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
@@ -333,12 +334,12 @@ def test_declining_and_switching_away_from_custom_resets_custom_ports(monkeypatc
 
 
 def test_invalid_consent_input_is_rejected_then_reprompted(monkeypatch):
-    queued_input(monkeypatch, ["", "", "", "", "", "", "banana", "1"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "banana", "1"])
     assert main.get_confirmed_scan_config(TARGET, elevated=True) == scan.ScanConfig()
 
 
 def test_exiting_at_consent_returns_none(monkeypatch):
-    queued_input(monkeypatch, ["", "", "", "", "", "", "3"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "3"])
     assert main.get_confirmed_scan_config(TARGET, elevated=True) is None
 
 
@@ -415,7 +416,8 @@ def test_privilege_warning_does_not_change_the_built_argv(capsys):
     # The warning is purely informational - it must never alter what
     # build_argv() produces for the same ScanConfig.
     scan_config = scan.ScanConfig(
-        technique=scan.Technique.SYN, service_detection=False
+        technique=scan.Technique.SYN, service_detection=False,
+        default_scripts=False,
     )
 
     main.display_scan_preview(TARGET, scan_config, elevated=False)
@@ -433,6 +435,7 @@ def test_combined_privilege_warning_does_not_change_the_built_argv(capsys):
     scan_config = scan.ScanConfig(
         technique=scan.Technique.SYN,
         service_detection=False,
+        default_scripts=False,
         os_detection=True,
     )
 
@@ -456,7 +459,7 @@ def test_combined_privilege_warning_does_not_change_the_built_argv(capsys):
 def test_get_confirmed_scan_config_stamps_xml_output_path_onto_result(
     monkeypatch,
 ):
-    queued_input(monkeypatch, ["", "", "", "", "", "", "1"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "1"])
     config = main.get_confirmed_scan_config(
         TARGET, elevated=True, xml_output_path="/tmp/scan.xml"
     )
@@ -468,7 +471,7 @@ def test_get_confirmed_scan_config_without_xml_output_path_leaves_it_none(
 ):
     # Existing calls that don't pass xml_output_path (the default)
     # must keep working exactly as before this increment.
-    queued_input(monkeypatch, ["", "", "", "", "", "", "1"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "1"])
     config = main.get_confirmed_scan_config(TARGET, elevated=True)
     assert config.xml_output_path is None
 
@@ -518,7 +521,7 @@ def test_preview_shows_host_discovery_skipped_and_explains_why(capsys):
 def test_preview_annotates_automatic_ipv6_flag(capsys):
     main.display_scan_preview(IPV6_TARGET, scan.ScanConfig(), elevated=True)
     output = capsys.readouterr().out
-    assert "nmap -sT -sV -6 2001:db8::10" in output
+    assert "nmap -sT -sV -sC -6 2001:db8::10" in output
     assert "-6 flag above was added automatically" in output
 
 
@@ -842,7 +845,7 @@ def test_run_and_display_scan_returns_none_without_structured_results(
 # Answers, in order: technique, -Pn, port scope, service detection,
 # OS detection, timing, then the consent menu.
 
-SYN_THEN_APPROVE = ["2", "", "", "", "", "", "1"]
+SYN_THEN_APPROVE = ["2", "", "", "", "", "", "", "1"]
 SUDO_EXPLANATION = "only Nmap will be run with sudo"
 
 
@@ -867,7 +870,7 @@ def test_syn_when_already_root_never_uses_sudo(monkeypatch, capsys):
 
 
 def test_unprivileged_connect_scan_never_uses_sudo(monkeypatch, capsys):
-    queued_input(monkeypatch, ["", "", "", "", "", "", "1"])
+    queued_input(monkeypatch, ["", "", "", "", "", "", "", "1"])
     config = main.get_confirmed_scan_config(TARGET, elevated=False)
     output = capsys.readouterr().out
 
@@ -879,8 +882,8 @@ def test_reconfiguring_away_from_syn_drops_sudo(monkeypatch):
     queued_input(
         monkeypatch,
         [
-            "2", "", "", "", "", "", "2",  # pass 1: SYN, then Reconfigure
-            "1", "", "", "", "", "", "1",  # pass 2: back to Connect, approve
+            "2", "", "", "", "", "", "", "2",  # pass 1: SYN, then Reconfigure
+            "1", "", "", "", "", "", "", "1",  # pass 2: back to Connect, approve
         ],
     )
     config = main.get_confirmed_scan_config(TARGET, elevated=False)
@@ -890,7 +893,7 @@ def test_reconfiguring_away_from_syn_drops_sudo(monkeypatch):
 
 def test_blank_input_never_approves_running_with_sudo(monkeypatch):
     # A blank answer at the consent menu is rejected, not taken as yes.
-    queued_input(monkeypatch, ["2", "", "", "", "", "", "", "3"])
+    queued_input(monkeypatch, ["2", "", "", "", "", "", "", "", "3"])
     assert main.get_confirmed_scan_config(TARGET, elevated=False) is None
 
 
