@@ -7,8 +7,9 @@ Saving a finished scan to disk as JSON, so later stages (service
 enumeration guidance, notes, findings, reporting) have something to
 load instead of re-running Nmap.
 
-This module owns the one place In the Dark writes results files. It
-is split into two parts on purpose:
+This module owns the one place In the Dark writes results files, and
+the one place it reads them back (see "Loading saved scans back"
+below). Saving is split into two parts on purpose:
 
 - build_scan_record(): pure - turns the target, the approved
   ScanConfig, the exact argv that ran and the parsed ScanResult into
@@ -41,9 +42,14 @@ import dataclasses
 import enum
 import json
 import os
+import re
 import secrets
+import stat
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+
+import results
 
 SCHEMA_VERSION = 1
 
@@ -150,3 +156,289 @@ def now_utc():
     """The current time in UTC. Its own function so tests can replace it."""
 
     return datetime.now(timezone.utc)
+
+
+# ---------------------------------------------------------------------------
+# Loading saved scans back
+# ---------------------------------------------------------------------------
+#
+# A results file sits on disk between runs, so by the time it is read
+# back it is untrusted input: it may have been edited by hand, damaged,
+# replaced, or written by a newer version of the tool. The loader
+# therefore checks everything it uses rather than trusting the shape
+# save_scan_record() wrote:
+#
+# - Only files whose names match the generated pattern are listed, and
+#   the user picks from that list - no typed paths, so no path traversal.
+# - Files are opened with O_NOFOLLOW and must be regular files under a
+#   size cap, so a planted symlink (e.g. to /dev/zero or another user's
+#   file) or a huge file is refused rather than read.
+# - schema_version and the tool name must match exactly; an unknown
+#   version is refused, never guessed at.
+# - Every field is type-checked, and every string has control and
+#   formatting characters replaced. JSON can carry a raw ESC character
+#   (\u001b) that Nmap's XML never could, so without this a tampered
+#   file could send escape sequences to the terminal when displayed.
+# - Any problem raises RecordError with a plain reason; nothing here
+#   crashes on bad input.
+
+RESULTS_FILE_PATTERN = re.compile(r"scan-\d{8}T\d{6}Z-[0-9a-f]{8}\.json")
+
+# Real records are a few KB; this leaves ample room for large scans.
+MAX_RECORD_BYTES = 5 * 1024 * 1024
+
+REPLACEMENT_CHARACTER = "�"
+
+
+class RecordError(ValueError):
+    """A saved results file that can't safely be loaded."""
+
+
+@dataclasses.dataclass(frozen=True)
+class SavedScan:
+    """One saved scan, loaded and checked, ready to display."""
+
+    path: Path
+    created_at: str
+    target: str
+    scan_result: results.ScanResult
+
+    @property
+    def open_port_count(self):
+        host = self.scan_result.host
+        if host is None:
+            return 0
+        return sum(1 for port in host.ports if port.state == "open")
+
+
+def clean_text(text):
+    """
+    Replace control and invisible formatting characters (Unicode
+    categories Cc and Cf - e.g. ESC, CSI, bidi overrides) with U+FFFD,
+    so text from a results file is always inert on a terminal.
+    """
+
+    return "".join(
+        REPLACEMENT_CHARACTER
+        if unicodedata.category(char) in ("Cc", "Cf")
+        else char
+        for char in text
+    )
+
+
+def _get(data, key, kind, *, optional=False, where="record"):
+    """
+    Fetch data[key] and check its type. `kind` is str, int or list.
+    Strings come back cleaned. bool is refused where an int is wanted,
+    since JSON true/false would otherwise pass as 1/0.
+    """
+
+    if not isinstance(data, dict):
+        raise RecordError(f"{where} is not an object")
+
+    value = data.get(key)
+
+    if value is None:
+        if optional:
+            return None
+        raise RecordError(f"{where} is missing '{key}'")
+
+    if kind is int and (isinstance(value, bool) or not isinstance(value, int)):
+        raise RecordError(f"{where}: '{key}' should be a whole number")
+
+    if not isinstance(value, kind):
+        raise RecordError(f"{where}: '{key}' has the wrong type")
+
+    return clean_text(value) if kind is str else value
+
+
+def _port_from_dict(data):
+    where = "port entry"
+    number = _get(data, "port", int, where=where)
+    if not 0 <= number <= 65535:
+        raise RecordError(f"{where}: port {number} is out of range")
+
+    confidence = _get(data, "confidence", int, optional=True, where=where)
+    cpes = _get(data, "cpes", list, optional=True, where=where) or []
+    if not all(isinstance(cpe, str) for cpe in cpes):
+        raise RecordError(f"{where}: 'cpes' should be a list of text")
+
+    return results.PortResult(
+        port=number,
+        protocol=_get(data, "protocol", str, where=where),
+        state=_get(data, "state", str, where=where),
+        service=_get(data, "service", str, optional=True, where=where),
+        product=_get(data, "product", str, optional=True, where=where),
+        version=_get(data, "version", str, optional=True, where=where),
+        extrainfo=_get(data, "extrainfo", str, optional=True, where=where),
+        tunnel=_get(data, "tunnel", str, optional=True, where=where),
+        method=_get(data, "method", str, optional=True, where=where),
+        confidence=confidence,
+        cpes=tuple(clean_text(cpe) for cpe in cpes),
+        reason=_get(data, "reason", str, optional=True, where=where),
+    )
+
+
+def _list_of(data, key, build):
+    """Build a tuple from an optional list field, one item at a time."""
+
+    items = _get(data, key, list, optional=True, where="host") or []
+    return tuple(build(item) for item in items)
+
+
+def _host_from_dict(data):
+    def address(item):
+        return results.Address(
+            addr=_get(item, "addr", str, where="address"),
+            addrtype=_get(item, "addrtype", str, where="address"),
+        )
+
+    def os_match(item):
+        return results.OsMatch(
+            name=_get(item, "name", str, where="OS match"),
+            accuracy=_get(item, "accuracy", int, optional=True, where="OS match"),
+        )
+
+    def extra_ports(item):
+        return results.ExtraPorts(
+            state=_get(item, "state", str, where="extra ports"),
+            count=_get(item, "count", int, where="extra ports"),
+        )
+
+    def hostname(item):
+        if not isinstance(item, str):
+            raise RecordError("host: 'hostnames' should be a list of text")
+        return clean_text(item)
+
+    return results.HostResult(
+        status=_get(data, "status", str, where="host"),
+        ports=_list_of(data, "ports", _port_from_dict),
+        status_reason=_get(data, "status_reason", str, optional=True, where="host"),
+        addresses=_list_of(data, "addresses", address),
+        hostnames=_list_of(data, "hostnames", hostname),
+        os_matches=_list_of(data, "os_matches", os_match),
+        extra_ports=_list_of(data, "extra_ports", extra_ports),
+    )
+
+
+def scan_result_from_dict(data):
+    """Rebuild a results.ScanResult from a saved record's 'result'."""
+
+    where = "result"
+    host_data = _get(data, "host", dict, optional=True, where=where)
+
+    return results.ScanResult(
+        host=_host_from_dict(host_data) if host_data is not None else None,
+        hosts_up=_get(data, "hosts_up", int, optional=True, where=where),
+        hosts_down=_get(data, "hosts_down", int, optional=True, where=where),
+        exit_status=_get(data, "exit_status", str, optional=True, where=where),
+        error_message=_get(data, "error_message", str, optional=True, where=where),
+    )
+
+
+def _read_record_file(path):
+    """
+    Read a results file without following symlinks, refusing anything
+    that isn't a regular file or is larger than MAX_RECORD_BYTES.
+    """
+
+    # O_NONBLOCK: opening a planted named pipe (FIFO) would otherwise
+    # hang here waiting for a writer. It has no effect on regular files.
+    try:
+        file_descriptor = os.open(
+            path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        )
+    except OSError as error:
+        raise RecordError(f"can't open the file ({error.strerror})") from error
+
+    # Check the type on the open descriptor, before wrapping it, so a
+    # directory or device is refused (and the descriptor closed) rather
+    # than raising an unexpected error.
+    info = os.fstat(file_descriptor)
+    if not stat.S_ISREG(info.st_mode):
+        os.close(file_descriptor)
+        raise RecordError("not a regular file")
+
+    with os.fdopen(file_descriptor, "rb") as record_file:
+        if info.st_size > MAX_RECORD_BYTES:
+            raise RecordError("file is too large to be a results file")
+        # Read one byte past the cap in case the file grew after fstat().
+        raw = record_file.read(MAX_RECORD_BYTES + 1)
+
+    if len(raw) > MAX_RECORD_BYTES:
+        raise RecordError("file is too large to be a results file")
+
+    return raw
+
+
+def load_scan_record(path):
+    """
+    Load and check one saved results file. Returns a SavedScan, or
+    raises RecordError saying why the file can't be trusted.
+    """
+
+    path = Path(path)
+    raw = _read_record_file(path)
+
+    try:
+        record = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RecordError("not valid JSON") from error
+
+    if not isinstance(record, dict):
+        raise RecordError("not a results record")
+
+    if record.get("tool") != "in-the-dark":
+        raise RecordError("not an In the Dark results file")
+
+    version = record.get("schema_version")
+    if isinstance(version, bool) or version != SCHEMA_VERSION:
+        raise RecordError(
+            f"unsupported schema_version {version!r} "
+            f"(this version reads {SCHEMA_VERSION})"
+        )
+
+    target_data = _get(record, "target", dict)
+
+    return SavedScan(
+        path=path,
+        created_at=_get(record, "created_at", str),
+        target=_get(target_data, "value", str, where="target"),
+        scan_result=scan_result_from_dict(_get(record, "result", dict)),
+    )
+
+
+def list_saved_scans(results_dir=DEFAULT_RESULTS_DIR):
+    """
+    Load every saved scan in `results_dir`, newest first.
+
+    Returns (scans, skipped): `skipped` is a list of (file name, reason)
+    for files that look like results files but failed the checks, so
+    the caller can say so instead of hiding them. Files whose names
+    don't match the generated pattern are ignored entirely. A missing
+    results directory simply means no scans yet.
+    """
+
+    results_dir = Path(results_dir)
+    if not results_dir.is_dir():
+        return [], []
+
+    scans, skipped = [], []
+
+    # The generated names start with a UTC timestamp, so sorting them
+    # in reverse is newest first without trusting anything inside.
+    names = sorted(
+        (
+            entry.name for entry in results_dir.iterdir()
+            if RESULTS_FILE_PATTERN.fullmatch(entry.name)
+        ),
+        reverse=True,
+    )
+
+    for name in names:
+        try:
+            scans.append(load_scan_record(results_dir / name))
+        except RecordError as error:
+            skipped.append((name, str(error)))
+
+    return scans, skipped

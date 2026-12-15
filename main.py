@@ -5,6 +5,7 @@ import os
 import tempfile
 
 import shutil
+from datetime import datetime, timezone
 
 import cli
 import environment
@@ -1055,12 +1056,117 @@ def show_startup_sequence():
     return env.elevated if env is not None else False
 
 
+def choose_start_action():
+    """
+    Ask what to do first. Returns "scan", "review" or "exit".
+    """
+
+    while True:
+        cli.section("Start")
+        cli.menu([
+            ("1", "Run a new scan"),
+            ("2", "Review a saved scan"),
+            ("3", "Exit"),
+        ])
+
+        choice = input("> ").strip().lower()
+
+        if choice in ("1", "scan", "new"):
+            return "scan"
+
+        if choice in ("2", "review", "saved"):
+            return "review"
+
+        if choice in ("3", "q", "quit", "exit"):
+            cli.info("Exiting In the Dark.")
+            return "exit"
+
+        cli.warning("Invalid choice. Please enter 1, 2 or 3.")
+
+
+def _format_saved_at(created_at):
+    """Show a saved ISO timestamp as 'YYYY-MM-DD HH:MM UTC' when it parses."""
+
+    try:
+        moment = datetime.fromisoformat(created_at)
+    except ValueError:
+        return created_at
+
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(timezone.utc)
+    return moment.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _describe_saved_scan(saved):
+    """One menu line for a saved scan."""
+
+    count = saved.open_port_count
+    ports_text = f"{count} open port" + ("" if count == 1 else "s")
+    return f"{_format_saved_at(saved.created_at)}  {saved.target}  ({ports_text})"
+
+
+def display_saved_scan(saved):
+    """Show a loaded scan the same way a live scan's results are shown."""
+
+    cli.section("Saved scan")
+    cli.field("Target", saved.target)
+    cli.field("Scanned", _format_saved_at(saved.created_at))
+    cli.field("File", saved.path.name)
+    display_scan_results(saved.scan_result)
+
+
+def review_saved_scans(results_dir=storage.DEFAULT_RESULTS_DIR):
+    """
+    List saved scans and let the user pick one to review.
+
+    The user chooses by number from the list - never by typing a path -
+    so only files storage.list_saved_scans() has already found and
+    checked can ever be opened.
+    """
+
+    scans, skipped = storage.list_saved_scans(results_dir)
+
+    for name, reason in skipped:
+        cli.warning(f"Skipped {name}: {reason}")
+
+    if not scans:
+        cli.info("No saved scans yet. Run a scan and its results are saved automatically.")
+        return
+
+    while True:
+        cli.section("Saved scans")
+        options = [
+            (str(number), _describe_saved_scan(saved))
+            for number, saved in enumerate(scans, 1)
+        ]
+        options.append(("q", "Back / exit"))
+        cli.menu(options)
+
+        choice = input("> ").strip().lower()
+
+        if choice in ("q", "quit", "exit", "back", "b"):
+            return
+
+        if choice.isdigit() and 1 <= int(choice) <= len(scans):
+            display_saved_scan(scans[int(choice) - 1])
+            continue
+
+        cli.warning(f"Invalid choice. Enter a number from 1 to {len(scans)}, or q.")
+
+
 def main():
     """
     Main application entry point.
     """
 
     elevated = show_startup_sequence()
+
+    action = choose_start_action()
+    if action == "exit":
+        return
+    if action == "review":
+        review_saved_scans()
+        return
 
     # Get a validated and confirmed target from the user.
     target_info = get_target_from_user()

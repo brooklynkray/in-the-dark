@@ -915,6 +915,7 @@ def run_main_with(monkeypatch, scan_config, sudo_grants):
         return sudo_grants
 
     monkeypatch.setattr(main, "show_startup_sequence", lambda: False)
+    monkeypatch.setattr(main, "choose_start_action", lambda: "scan")
     monkeypatch.setattr(main, "get_target_from_user", lambda: TARGET)
     monkeypatch.setattr(
         main, "get_confirmed_scan_config",
