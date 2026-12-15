@@ -90,7 +90,11 @@ def _product_label(port):
     parts = [part for part in (port.product, port.version) if part]
     text = " ".join(parts)
     if port.extrainfo:
-        text = f"{text} ({port.extrainfo})" if text else port.extrainfo
+        extra = port.extrainfo
+        # Nmap sometimes brackets extrainfo itself, e.g. "(Ubuntu)".
+        if not (extra.startswith("(") and extra.endswith(")")):
+            extra = f"({extra})"
+        text = f"{text} {extra}" if text else port.extrainfo
     return text
 
 
