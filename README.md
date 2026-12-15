@@ -1,69 +1,61 @@
 # In the Dark
 
-A guided cybersecurity reconnaissance and enumeration tool built for learning.
+[![tests](https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml/badge.svg)](https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 
-## Purpose
+A guided reconnaissance and enumeration tool for security learners. It runs Nmap for you, explains what it found, tells you where to look next, helps you explore web services, and turns your notes into a report.
 
-In the Dark is designed to help security learners understand what to do after discovering a host, port, or service during authorised security testing.
+Built for authorised labs such as TryHackMe and Hack The Box.
 
-Rather than simply running tools and displaying their output, the application aims to explain:
+![Where to look next: advice for an exposed AJP port next to Tomcat 9.0.7](docs/images/where-to-look-next.png)
 
-- What was discovered
-- Why it matters
-- What would normally be investigated next
-- Which tools or techniques could be appropriate
-- What the learner should record
-- Whether a service appears normal or unusual for its port
+## Why
 
-## Project Goals
+Most recon tools print output and leave you to work out what it means. In the Dark explains, at each step:
 
-The project will initially focus on:
+- What was discovered, and why it matters
+- What would normally be investigated next, and with which tools
+- What to write down
 
-1. Host and port discovery
-2. Service and version detection
-3. Service-specific enumeration guidance
-4. Web enumeration
-5. Structured note taking
-6. Findings and evidence tracking
-7. Reporting
+Every command is shown in full before it runs, and nothing runs without your say-so, so you learn the real tools rather than hiding behind this one.
 
-The long-term goal is to develop a guided workflow from reconnaissance through investigation and documentation.
+## What it does
 
-## Current Status
+1. **Guided Nmap scan.** Enter a target (IPv4, IPv6 or hostname), then answer plain questions: scan technique, host discovery, port scope, service and OS detection, timing. Review the exact command and approve it. Results are parsed from Nmap's XML and saved as JSON in `results/`.
+2. **Where to look next.** Each open port gets advice: what the service is, why it matters, what to check, and suggested commands, with a note if a tool isn't installed. It also connects ports: an AJP port next to an old Tomcat gets a Ghostcat lead, and SMB on 139 and 445 is advised once. Version matches are always presented as leads to verify, never as confirmed vulnerabilities.
+3. **Review saved scans.** Choose **Review a saved scan** at the start menu to see any earlier scan and its advice again, without re-running Nmap.
+4. **Notes and findings.** Add notes about the host or a specific port, or record findings with a severity (info to critical). Findings are listed most severe first.
+5. **Explore a web service.** A guided gobuster scan against one of the scan's web ports. Pick a wordlist (only ones installed are offered, or use your own), file extensions (suggested from the server, e.g. `.jsp` for Tomcat) and a speed. Approve the exact command. Found paths are explained by status code and can be saved as a note.
+6. **Export a report.** A Markdown report beside the scan (`scan-<...>.report.md`): summary, findings table, open ports, notes by port and the exact Nmap command. Paste it into a write-up, GitHub or Obsidian.
 
-Stages 1 and 2 (host/port discovery and service/version detection) are built around a guided Nmap workflow:
-
-1. Enter and confirm a target (IPv4, IPv6 or hostname, with DNS enrichment)
-2. Answer guided questions: scan technique, host discovery (`-Pn`), port scope, service detection, OS detection, timing
-3. Review a preview of the exact command and what each choice does, then give explicit consent
-4. Nmap runs; raw output is shown, plus a structured summary parsed from Nmap's XML
-5. The structured results are saved as JSON in `results/` for later stages to load
-6. For each open port, "Where to look next" guidance explains what the service is, why it matters, what to check, and which established tools to use
-
-Saved scans can be reviewed later without re-running Nmap: choose **Review a saved scan** at the start menu, pick one from the list, and its results and "Where to look next" guidance are shown again.
-
-Each scan can carry **notes and findings**. After a scan (or when reviewing one), add a note about the whole host or a specific open port, or record a finding with a severity (info, low, medium, high, critical). Findings are listed most severe first.
-
-From the notes menu, **Explore a web service** runs a guided gobuster scan against one of the scan's open web ports. Pick a wordlist (only ones installed on your machine are offered, or give your own), file extensions (suggested from the server, e.g. `.jsp` for Tomcat) and a speed; review the exact command; approve it. Found paths are explained by status code (exists, redirects, needs a login, forbidden) and can be saved as a note on that port, so they appear in the report. gobuster must be installed (`sudo pacman -S gobuster` or `sudo apt install gobuster`).
-
-From the notes menu, **Export a report** writes a Markdown report beside the scan (`scan-<...>.report.md`): a summary, the findings table (most severe first), the open ports, your notes grouped by port, and the exact Nmap command. Paste it into a write-up, GitHub or Obsidian, or hand it to someone.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/web-scan.png" alt="Guided gobuster scan: preview, consent and explained results"></td>
+    <td width="50%"><img src="docs/images/report.png" alt="Exported Markdown report with findings table"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Exploring a web service</sub></td>
+    <td align="center"><sub>The exported report</sub></td>
+  </tr>
+</table>
 
 ## Requirements
 
 - Python 3.11 or newer
 - Nmap on your `PATH`
+- gobuster, optional, for exploring web services
 - SYN scans (`-sS`) and OS detection (`-O`) need root. In the Dark itself always runs as your normal user; for those scans it offers to run only Nmap with `sudo`, which needs your user to be allowed to use sudo
 
 On Arch-based systems (including Omarchy):
 
 ```bash
-sudo pacman -S nmap python python-pytest
+sudo pacman -S nmap gobuster python python-pytest
 ```
 
 On Debian-based systems (including Kali):
 
 ```bash
-sudo apt install nmap python3 python3-pytest
+sudo apt install nmap gobuster python3 python3-pytest
 ```
 
 ## Usage
@@ -72,13 +64,15 @@ sudo apt install nmap python3 python3-pytest
 python3 main.py
 ```
 
+<img src="docs/images/start-menu.png" alt="Start menu" width="480">
+
 ## Running the Tests
 
 ```bash
 python3 -m pytest
 ```
 
-Use `python3 -m pytest` rather than bare `pytest`, so the project root is on the import path. The tests never run Nmap or touch the network. GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request.
+Use `python3 -m pytest` rather than bare `pytest`, so the project root is on the import path. The tests never run Nmap or gobuster, or touch the network. GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request.
 
 ## Security Design
 

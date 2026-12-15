@@ -274,17 +274,24 @@ _HIT_LINE = re.compile(
 
 def parse_output(stdout):
     """
-    Turn gobuster's quiet output into WebHits. Lines that don't match
-    the expected shape are ignored, never guessed at. At most MAX_HITS
+    Turn gobuster's quiet output into WebHits, one per path and status.
+    Lines that don't match the expected shape are ignored, never
+    guessed at. At most MAX_HITS
     are kept, so a server that answers every path can't flood the
     screen or the notes.
     """
 
-    hits = []
+    hits, seen = [], set()
     for line in stdout.splitlines():
         match = _HIT_LINE.match(line.strip())
         if not match:
             continue
+        # With extensions on, gobuster can report one file twice: the
+        # word "robots.txt" and the word "robots" plus ".txt".
+        key = (match.group("path"), match.group("status"))
+        if key in seen:
+            continue
+        seen.add(key)
         size = match.group("size")
         hits.append(WebHit(
             path="/" + match.group("path"),
