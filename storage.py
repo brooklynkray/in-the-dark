@@ -45,11 +45,11 @@ import os
 import re
 import secrets
 import stat
-import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
 import results
+from safe_text import clean as clean_text
 
 SCHEMA_VERSION = 1
 
@@ -187,8 +187,6 @@ RESULTS_FILE_PATTERN = re.compile(r"scan-\d{8}T\d{6}Z-[0-9a-f]{8}\.json")
 # Real records are a few KB; this leaves ample room for large scans.
 MAX_RECORD_BYTES = 5 * 1024 * 1024
 
-REPLACEMENT_CHARACTER = "�"
-
 
 class RecordError(ValueError):
     """A saved results file that can't safely be loaded."""
@@ -209,21 +207,6 @@ class SavedScan:
         if host is None:
             return 0
         return sum(1 for port in host.ports if port.state == "open")
-
-
-def clean_text(text):
-    """
-    Replace control and invisible formatting characters (Unicode
-    categories Cc and Cf - e.g. ESC, CSI, bidi overrides) with U+FFFD,
-    so text from a results file is always inert on a terminal.
-    """
-
-    return "".join(
-        REPLACEMENT_CHARACTER
-        if unicodedata.category(char) in ("Cc", "Cf")
-        else char
-        for char in text
-    )
 
 
 def _get(data, key, kind, *, optional=False, where="record"):
