@@ -13,10 +13,12 @@ import executor
 import guidance
 import notes
 import ports
+import report
 import results
 import scan
 import storage
 import target
+from version import __version__
 
 
 def display_target_info(target_info):
@@ -1017,6 +1019,7 @@ def show_startup_sequence():
 
     cli.banner()
     cli.rule()
+    cli.status("In the Dark", f"v{__version__}")
 
     # get_environment() shells out to whoami and id. On a stripped
     # -down system one of those core binaries may be missing, which
@@ -1290,6 +1293,23 @@ def delete_note(saved, notebook):
     return updated
 
 
+def export_report(saved, notebook):
+    """Write the Markdown report for a scan and say where it went."""
+
+    try:
+        path = report.write_report(saved, notebook)
+    except (OSError, ValueError) as error:
+        cli.warning(f"Could not write the report: {error}")
+        return None
+
+    cli.success(f"Report saved to {path}")
+    cli.info(
+        "It's Markdown: open it in any text editor, or paste it into "
+        "GitHub, Obsidian or a write-up."
+    )
+    return path
+
+
 def work_on_scan(saved):
     """
     Show a saved scan with its notes, and let the user add notes and
@@ -1326,6 +1346,7 @@ def work_on_scan(saved):
             ("2", "Add a finding"),
             ("3", "Delete a note"),
             ("4", "Show the scan again"),
+            ("5", "Export a report"),
             ("b", "Back"),
         ])
 
@@ -1341,8 +1362,11 @@ def work_on_scan(saved):
             notebook = delete_note(saved, notebook)
         elif choice == "4":
             display_saved_scan(saved)
+        elif choice == "5":
+            export_report(saved, notebook)
+            continue
         else:
-            cli.warning("Invalid choice. Enter 1 to 4, or b.")
+            cli.warning("Invalid choice. Enter 1 to 5, or b.")
             continue
 
         display_notes(notebook)

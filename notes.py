@@ -33,7 +33,6 @@ Security decisions:
 import enum
 import json
 import os
-import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -249,26 +248,7 @@ def save_notes(scan_path, notebook):
         "notes": [_note_to_dict(note) for note in notebook.notes],
     }
 
-    temp_path = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
-    file_descriptor = os.open(
-        temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
-    )
-    try:
-        with os.fdopen(file_descriptor, "w", encoding="utf-8") as notes_file:
-            json.dump(record, notes_file, indent=2)
-            notes_file.write("\n")
-            notes_file.flush()
-            os.fsync(notes_file.fileno())
-        # rename() replaces a symlink at `path` itself rather than
-        # writing through it, so a planted link can't redirect the save.
-        os.replace(temp_path, path)
-    except BaseException:
-        try:
-            os.unlink(temp_path)
-        except FileNotFoundError:
-            pass
-        raise
-
+    storage.write_private_atomic(path, json.dumps(record, indent=2) + "\n")
     return path
 
 
