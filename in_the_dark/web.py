@@ -34,9 +34,9 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-import guidance
-import notes
-import target
+from in_the_dark import guidance
+from in_the_dark import notes
+from in_the_dark import target
 
 GOBUSTER = "gobuster"
 

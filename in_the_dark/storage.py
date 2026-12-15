@@ -48,15 +48,17 @@ import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
-import results
-from safe_text import clean as clean_text
+from in_the_dark import results
+from in_the_dark.safe_text import clean as clean_text
 
 SCHEMA_VERSION = 1
 
-# Next to the code rather than the current working directory, so
-# results land in the same place wherever the tool is started from.
-# .gitignore already excludes results/*.json from commits.
-DEFAULT_RESULTS_DIR = Path(__file__).resolve().parent / "results"
+# A "results" folder in whatever directory the tool is run from. For a
+# pentest you work from an engagement folder, so each engagement keeps its
+# own results together; installed globally, it writes beside where you are,
+# not inside the Python package. Resolved at use time, so it follows the
+# current working directory. .gitignore excludes results/*.json from commits.
+DEFAULT_RESULTS_DIR = Path("results")
 
 
 def _to_jsonable(value):

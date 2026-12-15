@@ -15,14 +15,14 @@ from pathlib import Path
 
 import pytest
 
-import main
-import notes
-import report
-import results
-import scan
-import script_facts
-import storage
-import target
+from in_the_dark import main
+from in_the_dark import notes
+from in_the_dark import report
+from in_the_dark import results
+from in_the_dark import scan
+from in_the_dark import script_facts
+from in_the_dark import storage
+from in_the_dark import target
 
 REAL_XML = (Path(__file__).parent / "data" / "nmap-sC-local.xml").read_text()
 CREATED_AT = datetime(2026, 12, 15, 21, 0, tzinfo=timezone.utc)

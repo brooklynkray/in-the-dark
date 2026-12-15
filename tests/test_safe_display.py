@@ -9,12 +9,12 @@ or formatting character - and no injected line break - reaches stdout.
 
 import pytest
 
-import cli
-import executor
-import main
-import results
-import safe_text
-import target
+from in_the_dark import cli
+from in_the_dark import executor
+from in_the_dark import main
+from in_the_dark import results
+from in_the_dark import safe_text
+from in_the_dark import target
 
 # ESC sequences (clear screen, set window title), a C1 CSI that XML
 # allows, a bell, a right-to-left override, and a line break used to

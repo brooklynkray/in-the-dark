@@ -7,20 +7,20 @@ import tempfile
 import shutil
 from datetime import datetime, timezone
 
-import cli
-import environment
-import executor
-import guidance
-import notes
-import ports
-import report
-import results
-import scan
-import script_facts
-import storage
-import target
-import web
-from version import __version__
+from in_the_dark import cli
+from in_the_dark import environment
+from in_the_dark import executor
+from in_the_dark import guidance
+from in_the_dark import notes
+from in_the_dark import ports
+from in_the_dark import report
+from in_the_dark import results
+from in_the_dark import scan
+from in_the_dark import script_facts
+from in_the_dark import storage
+from in_the_dark import target
+from in_the_dark import web
+from in_the_dark.version import __version__
 
 
 def display_target_info(target_info):
@@ -1833,10 +1833,17 @@ def main():
     offer_notes_after_scan(saved_path)
 
 
-# Handle Ctrl+C gracefully instead of displaying a Python traceback.
-if __name__ == "__main__":
+def run():
+    """Entry point for the `in-the-dark` command.
+
+    Handles Ctrl+C gracefully instead of showing a Python traceback.
+    """
     try:
         main()
     except KeyboardInterrupt:
         print()
         cli.info("Exiting In the Dark.")
+
+
+if __name__ == "__main__":
+    run()

@@ -12,7 +12,7 @@ as echo/sleep/cat, which differ (or don't exist) across platforms.
 import subprocess
 import sys
 
-import executor
+from in_the_dark import executor
 
 
 def python_script(code):

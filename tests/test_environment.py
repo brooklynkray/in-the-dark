@@ -9,8 +9,8 @@ to be cached, and as a side effect extended that cached sudo session
 every time the tool started.
 """
 
-import environment
-import main
+from in_the_dark import environment
+from in_the_dark import main
 
 
 class FakeCompletedProcess:

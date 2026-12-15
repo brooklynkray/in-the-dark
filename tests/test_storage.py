@@ -13,11 +13,11 @@ from datetime import datetime, timezone
 
 import pytest
 
-import main
-import results
-import scan
-import storage
-import target
+from in_the_dark import main
+from in_the_dark import results
+from in_the_dark import scan
+from in_the_dark import storage
+from in_the_dark import target
 
 CREATED_AT = datetime(2026, 9, 28, 1, 2, 3, tzinfo=timezone.utc)
 
