@@ -18,6 +18,7 @@ import results
 import scan
 import storage
 import target
+import web
 from version import __version__
 
 
@@ -1310,6 +1311,216 @@ def export_report(saved, notebook):
     return path
 
 
+def _pick(title, options, default=1):
+    """
+    Show a numbered menu of (label, detail) pairs and return the chosen
+    index (0-based), or None if the user backs out. Enter picks the
+    default.
+    """
+
+    while True:
+        print()
+        cli.info(title)
+        for number, (label, detail) in enumerate(options, 1):
+            marker = " (default)" if number == default else ""
+            cli.menu([(str(number), f"{label}{marker}")])
+            if detail:
+                cli.line(detail, indent=4)
+        cli.menu([("b", "Back")])
+
+        choice = input(f"> [{default}] ").strip().lower()
+        if choice == "":
+            return default - 1
+        if choice in ("b", "back", "q"):
+            return None
+        if choice.isdigit() and 1 <= int(choice) <= len(options):
+            return int(choice) - 1
+
+        cli.warning(f"Invalid choice. Enter 1 to {len(options)}, or b.")
+
+
+def _ask_wordlist():
+    """Choose an installed wordlist or give a path. Returns a path or None."""
+
+    wordlists = web.available_wordlists()
+    options = [(w.label, f"{w.path} - {w.why}") for w in wordlists]
+    options.append(("Use another wordlist file", "Give the path to any wordlist you have."))
+
+    if not wordlists:
+        cli.warning(
+            "No common wordlists found on this machine. Install SecLists "
+            "(Kali: sudo apt install seclists; Arch: yay -S seclists) or "
+            "give the path to a wordlist."
+        )
+
+    index = _pick("Which wordlist?", options)
+    if index is None:
+        return None
+    if index < len(wordlists):
+        return wordlists[index].path
+
+    while True:
+        text = input("Wordlist path (empty to go back): ")
+        if not text.strip():
+            return None
+        try:
+            return web.check_wordlist_path(text)
+        except ValueError as error:
+            cli.warning(str(error))
+
+
+def _ask_web_config(web_target):
+    """The guided questions for one web port. Returns a WebConfig or None."""
+
+    wordlist = _ask_wordlist()
+    if wordlist is None:
+        return None
+
+    suggested = web.suggested_preset(web_target)
+    presets = web.EXTENSION_PRESETS
+    index = _pick(
+        "Which file extensions should be tried as well?",
+        [(p.label + (f" - {', '.join(p.extensions)}" if p.extensions else ""), p.why)
+         for p in presets],
+        default=presets.index(suggested) + 1,
+    )
+    if index is None:
+        return None
+    extensions = presets[index].extensions
+
+    speed_index = _pick(
+        "How fast?",
+        [(s.label, s.why) for s in web.SPEEDS],
+        default=2,
+    )
+    if speed_index is None:
+        return None
+
+    return web.WebConfig(
+        url=web_target.url,
+        wordlist=wordlist,
+        extensions=extensions,
+        threads=web.SPEEDS[speed_index].threads,
+        is_tls=web_target.is_tls,
+    )
+
+
+def _confirm_web_scan(config):
+    """Show the exact gobuster command and ask for consent."""
+
+    cli.subsection("Web scan preview")
+    cli.field("Target", config.url)
+    cli.field("Wordlist", config.wordlist)
+    cli.field("Extensions", ", ".join(config.extensions) or "none")
+    cli.field("Threads", str(config.threads))
+    print()
+    print("Command:")
+    print()
+    cli.line(" ".join(web.build_argv(config)), indent=2)
+    print()
+    cli.info(
+        "gobuster requests every word in the list as a path and reports "
+        "the ones the server doesn't answer with 404. It is loud: the "
+        "target's logs will show every request. Only run it against "
+        "systems you are allowed to test."
+    )
+    if config.is_tls:
+        cli.info(
+            "-k skips TLS certificate checks, because lab machines almost "
+            "always use self-signed certificates."
+        )
+
+    answer = input("Run this scan? [y/N] ").strip().lower()
+    return answer in ("y", "yes")
+
+
+def explore_web(saved, notebook):
+    """
+    Guided gobuster run against one of the scan's web ports. Offers to
+    save what it found as a note. Returns the (possibly updated)
+    NoteBook.
+    """
+
+    targets = web.web_targets(saved)
+    if not targets:
+        cli.info("This scan found no open web services to explore.")
+        return notebook
+
+    if not _tool_installed(web.GOBUSTER):
+        cli.warning(
+            "gobuster isn't installed. Install it with "
+            "'sudo pacman -S gobuster' (Arch) or 'sudo apt install gobuster' (Kali)."
+        )
+        return notebook
+
+    index = _pick(
+        "Which web service?",
+        [(t.url, t.product or "") for t in targets],
+    )
+    if index is None:
+        return notebook
+    web_target = targets[index]
+
+    config = _ask_web_config(web_target)
+    if config is None or not _confirm_web_scan(config):
+        cli.info("Web scan not run.")
+        return notebook
+
+    cli.info("Running gobuster - this can take a few minutes...")
+    result = executor.run(web.build_argv(config), timeout=web.WEB_TIMEOUT_SECONDS)
+
+    if result.executable_not_found:
+        cli.error("gobuster could not be started.")
+        return notebook
+
+    hits = web.parse_output(result.stdout)
+
+    cli.subsection("Web scan results")
+    if result.timed_out:
+        cli.warning(
+            f"gobuster didn't finish within {web.WEB_TIMEOUT_SECONDS // 60} "
+            "minutes and was stopped. Results so far are shown."
+        )
+    elif result.return_code != 0:
+        cli.warning(f"gobuster exited with an error (exit code {result.return_code}).")
+        if result.stderr.strip():
+            cli.list_items("gobuster said", result.stderr.strip().splitlines()[-5:])
+        if "status code that matches" in result.stderr or "wildcard" in result.stderr.lower():
+            cli.info(
+                "The server seems to answer every path, even ones that "
+                "don't exist, so gobuster can't tell real paths apart. "
+                "Open a made-up path in a browser to see what it returns."
+            )
+
+    if not hits:
+        cli.info("No paths found with this wordlist.")
+        return notebook
+
+    cli.list_items(f"Found {len(hits)} path(s)", [web.describe_hit(h) for h in hits])
+    if len(hits) >= web.MAX_HITS:
+        cli.warning(f"Stopped listing at {web.MAX_HITS} paths.")
+
+    answer = input("Save these paths as a note on this port? [Y/n] ").strip().lower()
+    if answer in ("n", "no"):
+        return notebook
+
+    note = notes.Note(
+        created_at=storage.now_utc().isoformat(),
+        text=web.hits_as_note_text(web_target, hits),
+        port=web_target.port,
+        protocol=web_target.protocol,
+    )
+    try:
+        updated = notebook.add(note)
+        notes.save_notes(saved.path, updated)
+    except (OSError, ValueError) as error:
+        cli.warning(f"Could not save the note: {error}")
+        return notebook
+
+    cli.success("Saved as a note.")
+    return updated
+
+
 def work_on_scan(saved):
     """
     Show a saved scan with its notes, and let the user add notes and
@@ -1347,6 +1558,7 @@ def work_on_scan(saved):
             ("3", "Delete a note"),
             ("4", "Show the scan again"),
             ("5", "Export a report"),
+            ("6", "Explore a web service (gobuster)"),
             ("b", "Back"),
         ])
 
@@ -1365,8 +1577,10 @@ def work_on_scan(saved):
         elif choice == "5":
             export_report(saved, notebook)
             continue
+        elif choice == "6":
+            notebook = explore_web(saved, notebook)
         else:
-            cli.warning("Invalid choice. Enter 1 to 5, or b.")
+            cli.warning("Invalid choice. Enter 1 to 6, or b.")
             continue
 
         display_notes(notebook)

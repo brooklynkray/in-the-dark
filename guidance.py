@@ -158,6 +158,11 @@ def _http_base_url(target: str, port: PortResult) -> tuple[str, bool]:
     )
     scheme = "https" if is_tls else "http"
 
+    # An IPv6 address needs square brackets in a URL, or its colons
+    # are read as the start of a port number.
+    if ":" in target and not target.startswith("["):
+        target = f"[{target}]"
+
     default_port = 443 if is_tls else 80
     if port.port == default_port:
         return f"{scheme}://{target}", is_tls
