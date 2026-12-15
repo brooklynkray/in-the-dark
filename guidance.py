@@ -101,16 +101,16 @@ def _was_guessed(port: PortResult) -> bool:
 
 def _searchsploit_lead(port: PortResult) -> str | None:
     """
-    Build a searchsploit lead from an identified product/version, or
-    None if version detection didn't identify one. Phrased as a lead to
-    verify, never as a confirmed finding - see the module docstring.
+    Build a searchsploit lead from an identified product AND version,
+    or None. A product name alone (e.g. Nmap's generic "PostgreSQL DB")
+    returns every exploit ever written for that product - noise, not a
+    lead - so no version means no lead. Phrased as a lead to verify,
+    never as a confirmed finding - see the module docstring.
     """
-    if not port.product:
+    if not port.product or not port.version:
         return None
 
-    term = port.product
-    if port.version:
-        term = f"{term} {port.version}"
+    term = f"{port.product} {port.version}"
 
     return (
         f"{term}: look for known issues with 'searchsploit {term}'. "
@@ -246,9 +246,31 @@ def _generic_guidance(target: str, port: PortResult) -> Guidance:
     """
     service = port.service or "unknown"
 
+    if _was_guessed(port):
+        identify = (
+            "Confirm what it is: the name is only a guess from the port "
+            "number. Scan again with service/version detection on."
+        )
+    elif port.product and port.version:
+        identify = (
+            f"Confirm what it is: Nmap identified {port.product} "
+            f"{port.version}. Connect to it yourself and check the banner "
+            "or response matches."
+        )
+    elif port.product:
+        identify = (
+            f"Find the version: Nmap identified {port.product} but not "
+            "which version. Connect to it and read its banner or error "
+            "messages - you need the version before looking for known issues."
+        )
+    else:
+        identify = (
+            "Identify the product: Nmap recognised the protocol but not "
+            "the software behind it. Connect to it and read any banner."
+        )
+
     checks = [
-        "Confirm what it is: if the service is unconfirmed, enable "
-        "service/version detection and scan again.",
+        identify,
         "Research how this service normally behaves and its default "
         "configuration, so you can spot what is out of place.",
     ]
@@ -258,6 +280,16 @@ def _generic_guidance(target: str, port: PortResult) -> Guidance:
     if lead:
         checks.append("Look up the identified product and version as a lead.")
         notes.append(lead)
+
+    commands = ()
+    if port.protocol == "tcp" and not _was_guessed(port):
+        commands = (
+            SuggestedCommand(
+                f"nc -nv {target} {port.port}",
+                "connect and read whatever the service sends first",
+                "nc",
+            ),
+        )
 
     caution = None
     if _was_guessed(port):
@@ -274,7 +306,7 @@ def _generic_guidance(target: str, port: PortResult) -> Guidance:
             "where In the Dark has no specific playbook for it yet."
         ),
         checks=tuple(checks),
-        commands=(),
+        commands=commands,
         notes=tuple(notes),
         caution=caution,
     )

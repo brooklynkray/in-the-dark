@@ -111,19 +111,61 @@ def test_shell_metacharacters_survive_as_one_literal_argument():
 def test_run_invokes_subprocess_with_argv_list_and_shell_disabled(monkeypatch):
     captured = {}
 
-    def fake_run(argv, **kwargs):
-        captured["argv"] = argv
-        captured["kwargs"] = kwargs
-        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+    class FakePopen:
+        returncode = 0
 
-    monkeypatch.setattr(executor.subprocess, "run", fake_run)
+        def __init__(self, argv, **kwargs):
+            captured["argv"] = argv
+            captured["kwargs"] = kwargs
 
-    argv = python_script("print('unused - subprocess.run is mocked')")
+        def communicate(self, timeout=None):
+            return "", ""
+
+    monkeypatch.setattr(executor.subprocess, "Popen", FakePopen)
+
+    argv = python_script("print('unused - subprocess.Popen is mocked')")
     executor.run(argv)
 
     assert captured["argv"] == argv
     assert isinstance(captured["argv"], list)
     assert captured["kwargs"]["shell"] is False
+
+
+# ---------------------------------------------------------------------------
+# 7. Timeouts stop the process politely first (issue #8)
+# ---------------------------------------------------------------------------
+
+def test_timeout_sends_sigterm_so_the_process_can_clean_up():
+    # The child prints a marker when it receives SIGTERM, then exits.
+    # SIGKILL can't be caught, so the marker proves SIGTERM came first.
+    argv = python_script(
+        "import signal, sys, time\n"
+        "def stop(*_):\n"
+        "    sys.stdout.write('got SIGTERM'); sys.stdout.flush(); sys.exit(0)\n"
+        "signal.signal(signal.SIGTERM, stop)\n"
+        "print('ready', flush=True)\n"
+        "time.sleep(30)\n"
+    )
+
+    result = executor.run(argv, timeout=1.0)
+
+    assert result.timed_out is True
+    assert "got SIGTERM" in result.stdout
+
+
+def test_a_process_that_ignores_sigterm_is_killed(monkeypatch):
+    monkeypatch.setattr(executor, "STOP_GRACE_SECONDS", 0.3)
+    argv = python_script(
+        "import signal, time\n"
+        "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+        "print('ready', flush=True)\n"
+        "time.sleep(30)\n"
+    )
+
+    result = executor.run(argv, timeout=0.5)
+
+    assert result.timed_out is True
+    assert "ready" in result.stdout
 
 
 # ---------------------------------------------------------------------------

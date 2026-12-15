@@ -14,7 +14,9 @@ consented to.
 - ExecutionResult: an immutable, structured outcome that makes normal
   success, a non-zero exit, a missing executable, and a timeout
   distinguishable without parsing an exception string.
-- run(): executes argv via subprocess with shell=False, always.
+- run(): executes argv via subprocess with shell=False, always. On a
+  timeout it sends SIGTERM and only kills the process if it ignores
+  that (see _stop()).
 - authenticate_sudo(): runs the fixed command "sudo -v" so the user
   can enter their password before a scan that was approved to run
   Nmap with sudo. It takes no arguments, so nothing can be added to
@@ -34,6 +36,10 @@ from dataclasses import dataclass
 # the OS process" (used verbatim by callers today), not Nmap's own
 # -T0..-T5 timing templates, which are a separate, later concept.
 DEFAULT_TIMEOUT_SECONDS = 300
+
+# How long a timed-out process gets to exit after SIGTERM before it is
+# killed outright. Nmap normally exits within a second of SIGTERM.
+STOP_GRACE_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -65,12 +71,12 @@ def run(argv, timeout=DEFAULT_TIMEOUT_SECONDS):
     """
 
     try:
-        completed = subprocess.run(
+        process = subprocess.Popen(
             argv,
             shell=False,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
-            timeout=timeout,
         )
     except FileNotFoundError:
         return ExecutionResult(
@@ -80,22 +86,50 @@ def run(argv, timeout=DEFAULT_TIMEOUT_SECONDS):
             timed_out=False,
             executable_not_found=True,
         )
-    except subprocess.TimeoutExpired as error:
+
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stdout, stderr = _stop(process)
         return ExecutionResult(
             return_code=None,
-            stdout=error.stdout or "",
-            stderr=error.stderr or "",
+            stdout=stdout or "",
+            stderr=stderr or "",
             timed_out=True,
             executable_not_found=False,
         )
 
     return ExecutionResult(
-        return_code=completed.returncode,
-        stdout=completed.stdout,
-        stderr=completed.stderr,
+        return_code=process.returncode,
+        stdout=stdout,
+        stderr=stderr,
         timed_out=False,
         executable_not_found=False,
     )
+
+
+def _stop(process):
+    """
+    Stop a process that ran past its timeout: SIGTERM first, SIGKILL
+    only if it is still running after STOP_GRACE_SECONDS.
+
+    Why not SIGKILL straight away (what subprocess.run() does): when the
+    scan runs as `sudo -n -- nmap ...`, the process we started is sudo,
+    not Nmap. sudo passes SIGTERM on to Nmap, so Nmap stops cleanly. A
+    SIGKILL can't be caught, so sudo would die without telling Nmap -
+    and whether a root Nmap is then left running depends on the sudo
+    version and its use_pty setting (issue #8). Asking politely first
+    makes this safe on every distribution.
+
+    Returns whatever output the process wrote before it stopped.
+    """
+
+    process.terminate()
+    try:
+        return process.communicate(timeout=STOP_GRACE_SECONDS)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        return process.communicate()
 
 
 def authenticate_sudo():
