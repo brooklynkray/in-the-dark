@@ -103,6 +103,12 @@ This is a tool that runs other programs and handles data from hosts it scans, so
 
 Each completed scan is saved as `results/scan-<UTC timestamp>-<random>.json`. The file holds a `schema_version`, the target, the scan choices, the exact command that ran, and the parsed results (ports with service, product, version, extra info, SSL tunnel and CPE identifiers; addresses; hostnames; OS guesses; and whether the host seemed down). Notes and findings for a scan are kept in a separate file beside it, `scan-<...>.notes.json`, so the scan file - the evidence - is never rewritten. Notes files are private (`0600`), are saved atomically (written to a temporary file and renamed into place, so a crash can never leave a half-written file), and are checked on load like scan files. If a notes file fails those checks, the tool shows the scan read-only rather than risk overwriting it. `results/*.json` is git-ignored, so scan data is never committed by accident.
 
+## Support
+
+In the Dark is free and open source, and always will be. I build it slowly and deliberately, with the goal of making something genuinely useful for people learning cybersecurity.
+
+If it has helped you and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/brooklynkrm). It's never expected, and it mostly just covers the costs behind the scenes. Either way, thank you for using it.
+
 ## Disclaimer
 
 In the Dark is intended for authorised security testing, cybersecurity education, and defensive use only.
