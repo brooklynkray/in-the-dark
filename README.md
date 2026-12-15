@@ -44,6 +44,8 @@ Saved scans can be reviewed later without re-running Nmap: choose **Review a sav
 
 Each scan can carry **notes and findings**. After a scan (or when reviewing one), add a note about the whole host or a specific open port, or record a finding with a severity (info, low, medium, high, critical). Findings are listed most severe first.
 
+From the notes menu, **Export a report** writes a Markdown report beside the scan (`scan-<...>.report.md`): a summary, the findings table (most severe first), the open ports, your notes grouped by port, and the exact Nmap command. Paste it into a write-up, GitHub or Obsidian, or hand it to someone.
+
 ## Requirements
 
 - Python 3.11 or newer
@@ -89,6 +91,7 @@ This is a tool that runs other programs and handles data from hosts it scans, so
 - **Temporary XML output** goes in a private, unpredictably named `mkdtemp` directory (mode 0700) and is always removed afterwards. A shared `/tmp` file would be refused to a root-run Nmap by the kernel's `fs.protected_regular` hardening.
 - **Guidance never claims a vulnerability.** The "where to look next" advice reacts only to what Nmap observed (confirmed vs guessed service, identified version, TLS, port number). An identified version becomes a `searchsploit` lead to verify, never a confirmed finding, and suggested tools are checked against your `PATH` and marked when not installed rather than assumed present.
 - **Saved results are untrusted when read back.** A results file could be edited, damaged or replaced between runs, so the loader only lists files with the generated name pattern and you pick by number, never by typing a path. Files are opened without following symlinks, must be regular files under 5 MB, and must carry the exact `schema_version` this version understands. Every field is type-checked, and control and invisible formatting characters are replaced, because JSON (unlike Nmap's XML) can carry a raw escape character that would otherwise reach your terminal. A file that fails is listed as skipped with the reason, never loaded.
+- **Reports can't be hijacked by what they quote.** Banners and notes are escaped before they go into the Markdown report, so a hostile service banner can't inject HTML (`<script>`), links or emphasis, or break the findings table with a `|` or a line break. The report says that ports and versions come from Nmap and that a version match is a lead, not a confirmed vulnerability.
 - **Saved results** get generated file names (never built from the target, so no path traversal), are created without overwriting anything, and are readable only by your user (`0600`). Odd characters from the target are stored as `\uXXXX` escapes.
 
 ## Results Files

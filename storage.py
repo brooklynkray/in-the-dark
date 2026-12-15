@@ -200,6 +200,7 @@ class SavedScan:
     created_at: str
     target: str
     scan_result: results.ScanResult
+    command: tuple[str, ...] = ()
 
     @property
     def open_port_count(self):
@@ -388,7 +389,49 @@ def load_scan_record(path):
         created_at=_get(record, "created_at", str),
         target=_get(target_data, "value", str, where="target"),
         scan_result=scan_result_from_dict(_get(record, "result", dict)),
+        command=_command_from_record(record),
     )
+
+
+def _command_from_record(record):
+    """The argv that ran, as cleaned text. Optional: older files may lack it."""
+
+    command = _get(record, "command", list, optional=True) or []
+    if not all(isinstance(part, str) for part in command):
+        raise RecordError("record: 'command' should be a list of text")
+    return tuple(clean_text(part) for part in command)
+
+
+def write_private_atomic(path, text):
+    """
+    Write `text` to `path`, replacing any existing file atomically.
+
+    The text goes to a new private (0600) temporary file in the same
+    directory, is flushed to disk, then renamed over `path`. A crash or
+    full disk mid-write leaves the old file intact, and rename()
+    replaces a symlink at `path` rather than writing through it.
+    Raises OSError on failure, after removing the temporary file.
+    """
+
+    path = Path(path)
+    temp_path = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    file_descriptor = os.open(
+        temp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600
+    )
+    try:
+        with os.fdopen(file_descriptor, "w", encoding="utf-8") as out_file:
+            out_file.write(text)
+            out_file.flush()
+            os.fsync(out_file.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        try:
+            os.unlink(temp_path)
+        except FileNotFoundError:
+            pass
+        raise
+
+    return path
 
 
 def list_saved_scans(results_dir=DEFAULT_RESULTS_DIR):
