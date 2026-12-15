@@ -291,3 +291,13 @@ def test_web_option_in_the_notes_menu(tmp_path, monkeypatch, wordlist):
 
     book = notes.load_notes(saved.path)
     assert book.notes[0].port == 8080
+
+
+def test_the_same_path_reported_twice_is_listed_once():
+    # Seen with -x txt: the word "robots.txt" and "robots" + ".txt".
+    text = (
+        "robots.txt           (Status: 200) [Size: 2]\n"
+        "robots.txt           (Status: 200) [Size: 2]\n"
+        "admin                (Status: 301) [Size: 0] [--> /admin/]\n"
+    )
+    assert [h.path for h in web.parse_output(text)] == ["/robots.txt", "/admin"]
