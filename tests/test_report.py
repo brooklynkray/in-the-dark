@@ -229,3 +229,11 @@ def test_a_failed_export_is_reported_not_raised(tmp_path, monkeypatch, capsys):
 def test_the_temporary_xml_output_is_left_out_of_the_command():
     argv = ["sudo", "-n", "--", "nmap", "-sS", "-oX", "/tmp/in-the-dark-x/nmap.xml", "10.10.10.5"]
     assert report.shown_command(argv) == ["sudo", "-n", "--", "nmap", "-sS", "10.10.10.5"]
+
+
+def test_extrainfo_that_nmap_already_bracketed_is_not_double_bracketed(tmp_path):
+    port = results.PortResult(80, "tcp", "open", "http", "Apache httpd", "2.4.41",
+                              extrainfo="(Ubuntu)", method="probed")
+    text = report.build_report(make_saved(tmp_path, ports=(port,)), notes.NoteBook())
+    assert "Apache httpd 2.4.41 (Ubuntu)" in text
+    assert "((Ubuntu))" not in text
