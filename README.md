@@ -116,9 +116,9 @@ Only scan machines you're allowed to test.
 
 ## Roadmap
 
-In the Dark is actively being built. What's planned next:
+In the Dark is actively being built. It already installs as a single `in-the-dark` command and does the whole scan-to-report flow; here's what's planned next:
 
-- A published release on PyPI, so install is just `pipx install in-the-dark`.
+- A published release on PyPI, so install drops the git URL — just `pipx install in-the-dark`.
 - Deeper, more specific playbooks for the services above.
 - More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
 - Quality-of-life touches across the whole flow.
