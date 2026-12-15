@@ -709,6 +709,337 @@ def _msrpc_guidance(target: str, port: PortResult) -> Guidance:
     )
 
 
+
+def _database_lead(port):
+    lead = _searchsploit_lead(port)
+    notes = [lead] if lead else []
+    notes.append(
+        "Try the obvious weak logins first (default or blank passwords), "
+        "then reuse any credentials you have already found - databases "
+        "are more often reached with found creds than cracked blind."
+    )
+    return notes
+
+
+def _mysql_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="MySQL / MariaDB database server.",
+        why=(
+            "A database often holds the application's user accounts and "
+            "password hashes - the keys to the rest of the box. Some are "
+            "left open with a blank root password or a reused one, and a "
+            "logged-in session can sometimes read local files."
+        ),
+        checks=(
+            "Try to log in - root with a blank password, then any "
+            "credentials found elsewhere.",
+            "Once in, list the databases and look for a users or accounts "
+            "table with password hashes to crack offline.",
+            "Note the version for known issues.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"mysql -h {target} -P {port.port} -u root",
+                "try a root login with no password",
+                "mysql",
+            ),
+        ),
+        notes=tuple(_database_lead(port)),
+        caution=_guessed_caution(port, "MySQL"),
+    )
+
+
+def _mssql_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="Microsoft SQL Server database.",
+        why=(
+            "MSSQL is a Windows/AD service in its own right. With "
+            "credentials you can often run operating-system commands "
+            "through it (xp_cmdshell) or capture the service account's "
+            "hash, which makes it a common route from a database login to "
+            "a shell."
+        ),
+        checks=(
+            "Log in with any credentials you have found, or try the sa "
+            "account with weak passwords.",
+            "Once in, check whether you can enable and use xp_cmdshell to "
+            "run commands.",
+            "Note the version and the Windows/domain context.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"impacket-mssqlclient <user>:<password>@{target} -windows-auth",
+                "log in to MSSQL with credentials you have found",
+                "impacket-mssqlclient",
+            ),
+        ),
+        notes=tuple(_database_lead(port)),
+        caution=_guessed_caution(port, "MSSQL"),
+    )
+
+
+def _postgres_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="PostgreSQL database server.",
+        why=(
+            "Like any database it may hold the app's accounts and hashes. "
+            "A default or weak postgres login is common on lab boxes, and "
+            "a privileged session can sometimes read files or run "
+            "commands."
+        ),
+        checks=(
+            "Try the postgres account with default or weak passwords, then "
+            "any credentials found elsewhere.",
+            "List databases and look for tables holding users and hashes.",
+            "Note the version for known issues.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"psql -h {target} -p {port.port} -U postgres",
+                "try a postgres login (it will prompt for a password)",
+                "psql",
+            ),
+        ),
+        notes=tuple(_database_lead(port)),
+        caution=_guessed_caution(port, "PostgreSQL"),
+    )
+
+
+def _smtp_guidance(target: str, port: PortResult) -> Guidance:
+    notes = []
+    lead = _searchsploit_lead(port)
+    if lead:
+        notes.append(lead)
+    return Guidance(
+        what="SMTP - outgoing mail server.",
+        why=(
+            "SMTP rarely gets you in, but it can confirm which usernames "
+            "exist on the system through the VRFY and RCPT commands. A "
+            "confirmed username list feeds every later login and Kerberos "
+            "step."
+        ),
+        checks=(
+            "Read the banner - it often names the mail software and the "
+            "host.",
+            "Check whether VRFY or RCPT TO confirm valid usernames.",
+            "Note the software version for known issues.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"nc -nv {target} {port.port}",
+                "connect and read the banner, then try VRFY <user>",
+                "nc",
+            ),
+            SuggestedCommand(
+                f"smtp-user-enum -M VRFY -U users.txt -t {target}",
+                "check a username list against the server",
+                "smtp-user-enum",
+            ),
+        ),
+        notes=tuple(notes),
+        caution=_guessed_caution(port, "SMTP"),
+    )
+
+
+def _mail_retrieval_guidance(target: str, port: PortResult) -> Guidance:
+    service = (port.service or "").lower()
+    is_imap = "imap" in service
+    name = "IMAP" if is_imap else "POP3"
+    is_tls = port.tunnel == "ssl" or port.port in (993, 995)
+    return Guidance(
+        what=f"{name} - mailbox access ({'reads' if is_imap else 'downloads'} mail).",
+        why=(
+            "Not a way in by itself, but once you have a user's password "
+            "their mailbox often contains more credentials, internal "
+            "hostnames and hints. Worth coming back to the moment you have "
+            "any account."
+        ),
+        checks=(
+            "Note it and move on until you have a username and password.",
+            "Come back and log in to read the mailbox for credentials and "
+            "internal details.",
+            "Record the software version for known issues.",
+        ),
+        commands=(
+            SuggestedCommand(
+                (f"openssl s_client -connect {target}:{port.port}"
+                 if is_tls else f"nc -nv {target} {port.port}"),
+                f"connect to {name} and read the banner"
+                + (" (TLS)" if is_tls else ""),
+                "openssl" if is_tls else "nc",
+            ),
+        ),
+        notes=(
+            f"Save {name} for after you have a mailbox password - that is "
+            "when it pays off.",
+        ),
+        caution=_guessed_caution(port, name),
+    )
+
+
+def _telnet_guidance(target: str, port: PortResult) -> Guidance:
+    notes = []
+    lead = _searchsploit_lead(port)
+    if lead:
+        notes.append(lead)
+    notes.append(
+        "Telnet sends everything, passwords included, in clear text. On a "
+        "lab box an open Telnet port sometimes takes a default or blank "
+        "login straight to a shell."
+    )
+    return Guidance(
+        what="Telnet - unencrypted remote login.",
+        why=(
+            "Old and insecure. The banner often reveals the device or OS, "
+            "and weak or default credentials are common on the kind of "
+            "appliance that still runs Telnet."
+        ),
+        checks=(
+            "Connect and read the banner - it frequently names the device "
+            "or OS.",
+            "Try default and blank credentials, and any you have found "
+            "elsewhere.",
+            "Note the version for known issues.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"telnet {target} {port.port}",
+                "connect and read the banner, then try a login",
+                "telnet",
+            ),
+        ),
+        notes=tuple(notes),
+        caution=_guessed_caution(port, "Telnet"),
+    )
+
+
+def _vnc_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="VNC - remote desktop.",
+        why=(
+            "VNC gives a full graphical session. Many instances are "
+            "protected only by a short password, and some older ones by "
+            "none at all, so it is worth checking before anything heavier."
+        ),
+        checks=(
+            "Check whether it needs a password at all.",
+            "Try any VNC password you have found (they are stored "
+            "separately from system passwords, often in a .vnc directory).",
+            "Note the version - some have a known authentication bypass.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"vncviewer {target}:{port.port}",
+                "connect to the VNC desktop",
+                "vncviewer",
+            ),
+        ),
+        notes=(
+            _searchsploit_lead(port) or
+            "Record the exact version: a few VNC builds have a known "
+            "authentication-bypass issue worth reading up on.",
+        ),
+        caution=_guessed_caution(port, "VNC"),
+    )
+
+
+def _rpcbind_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="rpcbind / portmapper - the directory for RPC services like NFS.",
+        why=(
+            "rpcbind lists the RPC services the host offers and the ports "
+            "they are on. The prize is usually NFS: an exported share with "
+            "weak permissions can be mounted and read, and sometimes "
+            "written to, with no credentials."
+        ),
+        checks=(
+            "List the registered RPC services to see what is really "
+            "running.",
+            "If NFS is present, list its exports and try mounting any that "
+            "look readable.",
+            "Watch for root_squash being off, which can let you plant a "
+            "file that runs as root.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"rpcinfo -p {target}",
+                "list the RPC services the host offers",
+                "rpcinfo",
+            ),
+            SuggestedCommand(
+                f"showmount -e {target}",
+                "list NFS exports, if NFS is among them",
+                "showmount",
+            ),
+        ),
+        notes=(
+            "To read an export: mkdir /mnt/nfs && sudo mount -t nfs "
+            f"{target}:/<export> /mnt/nfs -o nolock.",
+        ),
+        caution=_guessed_caution(port, "rpcbind"),
+    )
+
+
+def _finger_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="finger - a service that reports who is logged in.",
+        why=(
+            "An old service that can hand over a list of valid usernames "
+            "with no credentials at all. That username list feeds every "
+            "later login and Kerberos step."
+        ),
+        checks=(
+            "Query the service for a list of users.",
+            "Try common account names to confirm which exist.",
+            "Feed any usernames you find into your other checks.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"finger @{target}",
+                "ask the server who is logged in",
+                "finger",
+            ),
+        ),
+        notes=(
+            "If finger is scriptable on this box, a username wordlist can "
+            "enumerate accounts quickly - a classic on older Unix targets.",
+        ),
+        caution=_guessed_caution(port, "finger"),
+    )
+
+
+def _snmp_guidance(target: str, port: PortResult) -> Guidance:
+    return Guidance(
+        what="SNMP - network management (usually over UDP 161).",
+        why=(
+            "SNMP with a default community string ('public') is a goldmine: "
+            "it can list running processes, network connections, installed "
+            "software, user accounts and sometimes credentials passed on a "
+            "command line."
+        ),
+        checks=(
+            "Try the default community strings 'public' and 'private'.",
+            "If one works, walk the whole tree and read processes, users "
+            "and software.",
+            "Look carefully at process arguments - passwords are sometimes "
+            "visible there.",
+        ),
+        commands=(
+            SuggestedCommand(
+                f"snmpwalk -v2c -c public {target}",
+                "walk the SNMP tree with the default community string",
+                "snmpwalk",
+            ),
+        ),
+        notes=(
+            "SNMP is UDP. If this showed up, you scanned UDP or Nmap "
+            "guessed it from the port - confirm it is really answering "
+            "before trusting the suggestions.",
+        ),
+        caution=_guessed_caution(port, "SNMP"),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Dispatch
 # ---------------------------------------------------------------------------
@@ -730,6 +1061,16 @@ _SERVICE_PRODUCERS = (
     ({"ms-wbt-server"}, _rdp_guidance),
     ({"msrpc"}, _msrpc_guidance),
     ({"wsman"}, _winrm_guidance),
+    ({"mysql"}, _mysql_guidance),
+    ({"ms-sql-s", "ms-sql"}, _mssql_guidance),
+    ({"postgresql"}, _postgres_guidance),
+    ({"smtp", "submission"}, _smtp_guidance),
+    ({"pop3", "pop3s", "imap", "imaps"}, _mail_retrieval_guidance),
+    ({"telnet"}, _telnet_guidance),
+    ({"vnc", "vnc-http"}, _vnc_guidance),
+    ({"rpcbind", "nfs"}, _rpcbind_guidance),
+    ({"finger"}, _finger_guidance),
+    ({"snmp"}, _snmp_guidance),
 )
 
 _PRODUCERS = {
