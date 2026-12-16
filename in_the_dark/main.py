@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from in_the_dark import analysis
+from in_the_dark import attack
 from in_the_dark import cli
 from in_the_dark import environment
 from in_the_dark import executor
@@ -952,6 +953,9 @@ def display_opening_read(target, scan_result):
         cli.line(move.why, indent=4)
         if move.follow_up:
             cli.line(f"Next: {move.follow_up}", indent=4)
+        if move.attack_ids:
+            labels = "; ".join(t.label for t in attack.techniques(move.attack_ids))
+            cli.line(f"ATT&CK: {labels}", indent=4)
         print()
 
 
