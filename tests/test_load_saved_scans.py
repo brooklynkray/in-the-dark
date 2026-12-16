@@ -270,6 +270,22 @@ def test_start_menu_reasks_on_an_invalid_choice(monkeypatch, capsys):
     assert "Invalid choice" in capsys.readouterr().out
 
 
+def test_start_menu_detail_toggle_switches_and_reasks(monkeypatch, tmp_path, capsys):
+    # Throwaway config dir so the toggle's save never touches real settings.
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    from in_the_dark import cli, settings
+    monkeypatch.setattr(cli, "_DETAIL", settings.DETAIL_FULL)
+
+    # "d" toggles to brief and re-asks (does not return an action); then
+    # "1" picks a real action.
+    feed_input(monkeypatch, ["d", "1"])
+    assert main.choose_start_action() == "scan"
+
+    assert cli.detail() == settings.DETAIL_BRIEF
+    assert settings.get_detail_level() == settings.DETAIL_BRIEF
+    assert "Explanations set to brief" in capsys.readouterr().out
+
+
 def test_main_routes_to_review_without_asking_for_a_target(monkeypatch):
     reviewed = []
     monkeypatch.setattr(main, "show_startup_sequence", lambda: False)

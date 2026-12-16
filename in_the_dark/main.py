@@ -17,6 +17,7 @@ from in_the_dark import report
 from in_the_dark import results
 from in_the_dark import scan
 from in_the_dark import script_facts
+from in_the_dark import settings
 from in_the_dark import storage
 from in_the_dark import target
 from in_the_dark import web
@@ -141,7 +142,7 @@ def ask_port_scope(default):
         info = scan.PORT_SCOPE_INFO[port_scope]
         marker = " (default)" if port_scope == default else ""
         cli.menu([(str(index), f"{info.name}{marker}")])
-        cli.info(f"{info.what} {info.why}")
+        cli.explain(info.what, info.why)
 
     print()
 
@@ -211,8 +212,7 @@ def ask_service_detection(default):
     cli.subsection("Service/version detection")
 
     info = scan.SERVICE_DETECTION_INFO
-    cli.info(f"{info.what} {info.why}")
-    cli.info(f"Cost: {info.cost}")
+    cli.explain(info.what, info.why, info.cost)
 
     default_label = "Y" if default else "N"
 
@@ -239,8 +239,7 @@ def ask_default_scripts(default):
     cli.subsection("Default scripts")
 
     info = scan.DEFAULT_SCRIPTS_INFO
-    cli.info(f"{info.what} {info.why}")
-    cli.info(f"Cost: {info.cost}")
+    cli.explain(info.what, info.why, info.cost)
 
     default_label = "Y" if default else "N"
 
@@ -267,8 +266,7 @@ def ask_udp_scan(default):
     cli.subsection("UDP scan")
 
     info = scan.UDP_SCAN_INFO
-    cli.info(f"{info.what} {info.why}")
-    cli.info(f"Cost: {info.cost}")
+    cli.explain(info.what, info.why, info.cost)
 
     default_label = "Y" if default else "N"
 
@@ -301,8 +299,7 @@ def ask_os_detection(default):
     cli.subsection("OS detection")
 
     info = scan.OS_DETECTION_INFO
-    cli.info(f"{info.what} {info.why}")
-    cli.info(f"Cost: {info.cost}")
+    cli.explain(info.what, info.why, info.cost)
 
     default_label = "Y" if default else "N"
 
@@ -333,8 +330,7 @@ def ask_skip_host_discovery(default):
     cli.subsection("Host discovery")
 
     info = scan.HOST_DISCOVERY_INFO
-    cli.info(f"{info.what} {info.why}")
-    cli.info(f"Cost: {info.cost}")
+    cli.explain(info.what, info.why, info.cost)
 
     default_label = "Y" if default else "N"
 
@@ -371,8 +367,7 @@ def ask_timing(default):
         info = scan.TIMING_INFO[timing]
         marker = " (default)" if timing == default else ""
         cli.menu([(str(index), f"{info.name}{marker}")])
-        cli.info(f"{info.what} {info.why}")
-        cli.info(f"Cost: {info.cost}")
+        cli.explain(info.what, info.why, info.cost)
 
     print()
 
@@ -408,8 +403,7 @@ def ask_technique(default):
         info = scan.TECHNIQUE_INFO[technique]
         marker = " (default)" if technique == default else ""
         cli.menu([(str(index), f"{info.name}{marker}")])
-        cli.info(f"{info.what} {info.why}")
-        cli.info(f"Cost: {info.cost}")
+        cli.explain(info.what, info.why, info.cost)
 
     print()
 
@@ -1251,17 +1245,57 @@ def show_startup_sequence():
     return env.elevated if env is not None else False
 
 
+def _toggle_detail():
+    """
+    Flip the explanation detail level between full and brief, apply it
+    for this session, and remember it for next time. A save that fails
+    (a read-only home, say) is reported but never fatal - the choice
+    still holds for the rest of this session.
+    """
+
+    new_level = (
+        settings.DETAIL_FULL
+        if cli.detail() == settings.DETAIL_BRIEF
+        else settings.DETAIL_BRIEF
+    )
+    cli.set_detail(new_level)
+
+    saved = settings.set_detail_level(new_level)
+    if new_level == settings.DETAIL_BRIEF:
+        cli.info(
+            "Explanations set to brief - just the one-line description "
+            "beside each question. Switch back any time from this menu."
+        )
+    else:
+        cli.info("Explanations set to full - every option explained with its trade-off.")
+
+    if not saved:
+        cli.warning(
+            "Could not save that preference, so it applies for this "
+            "session only."
+        )
+
+
 def choose_start_action():
     """
-    Ask what to do first. Returns "scan", "review" or "exit".
+    Ask what to do first. Returns "scan", "review" or "exit". The
+    detail-level toggle ("d") changes a setting and re-asks rather than
+    returning, so it never counts as one of the three real actions.
     """
 
     while True:
         cli.section("Start")
+
+        if cli.detail() == settings.DETAIL_BRIEF:
+            detail_label = "Explanations: brief (switch to full)"
+        else:
+            detail_label = "Explanations: full (switch to brief)"
+
         cli.menu([
             ("1", "Run a new scan"),
             ("2", "Review a saved scan"),
             ("3", "Exit"),
+            ("d", detail_label),
         ])
 
         choice = input("> ").strip().lower()
@@ -1276,7 +1310,11 @@ def choose_start_action():
             cli.info("Exiting In the Dark.")
             return "exit"
 
-        cli.warning("Invalid choice. Please enter 1, 2 or 3.")
+        if choice in ("d", "detail", "explanations"):
+            _toggle_detail()
+            continue
+
+        cli.warning("Invalid choice. Please enter 1, 2, 3 or d.")
 
 
 def _format_saved_at(created_at):
@@ -1841,6 +1879,12 @@ def main():
     """
     Main application entry point.
     """
+
+    # Apply the saved explanation detail level before anything is shown
+    # that depends on it (the start menu's own label, then the guided
+    # questions). Reading it never fails loudly - settings.py falls back
+    # to the full default on any problem.
+    cli.set_detail(settings.get_detail_level())
 
     elevated = show_startup_sequence()
 

@@ -291,6 +291,54 @@ def info(message: str) -> None:
     print(f"{_style('[*]', 'cyan')} {clean(message)}")
 
 
+# ---------------------------------------------------------------------------
+# Explanation detail level
+# ---------------------------------------------------------------------------
+#
+# How much to show beside each guided question is a presentation choice,
+# so the current level lives here alongside _COLOUR. main.py sets it once
+# at startup from the saved preference (settings.py) and toggles it from
+# the start menu; this module just honours it. Persistence is settings.py's
+# job, not this layer's.
+
+_DETAIL = "full"
+
+
+def set_detail(level: str) -> None:
+    """Set the current explanation detail level ("full" or "brief")."""
+    global _DETAIL
+    _DETAIL = level
+
+
+def detail() -> str:
+    """Return the current explanation detail level."""
+    return _DETAIL
+
+
+def explain(what: str, why: str = "", cost: str = "") -> None:
+    """
+    Print the explanation that sits beside a guided question, at the
+    current detail level:
+
+      - "full"  : the description and its rationale on one [*] line,
+                  then the trade-off on a "Cost:" line when given.
+      - "brief" : just the one-line description.
+
+    `what` is the plain one-line description, `why` the rationale, `cost`
+    the trade-off. Routing every question's explanation through here is
+    what lets the whole guided flow switch between full and brief from a
+    single setting, instead of each question deciding for itself.
+    """
+    if _DETAIL == "brief":
+        info(clean(what))
+        return
+
+    combined = f"{clean(what)} {clean(why)}".strip()
+    info(combined)
+    if cost:
+        info(f"Cost: {clean(cost)}")
+
+
 def status(
     label: str,
     result: str,
