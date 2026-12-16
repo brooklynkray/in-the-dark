@@ -2253,8 +2253,9 @@ def run():
 
     Parses command-line arguments: with a target it runs one scan
     non-interactively and exits with a status code; with no target it
-    starts the interactive guided flow. Ctrl+C is handled gracefully
-    rather than showing a Python traceback.
+    starts the interactive guided flow. Ctrl+C (KeyboardInterrupt) and
+    end-of-input (EOFError, e.g. Ctrl+D or piped input running out) are
+    both handled gracefully rather than showing a Python traceback.
     """
 
     args = build_arg_parser().parse_args()
@@ -2265,8 +2266,12 @@ def run():
         raise SystemExit(run_noninteractive(args))
     except KeyboardInterrupt:
         print()
-        cli.info("Exiting In the Dark.")
+        cli.info("Interrupted. Exiting In the Dark.")
         raise SystemExit(130)
+    except EOFError:
+        print()
+        cli.info("No more input. Exiting In the Dark.")
+        raise SystemExit(0)
 
 
 if __name__ == "__main__":

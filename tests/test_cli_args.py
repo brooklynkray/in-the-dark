@@ -132,3 +132,35 @@ def test_a_scan_with_no_results_returns_exit_code_1(monkeypatch):
     monkeypatch.setattr(main, "save_scan_result", lambda t, c, r: None)
 
     assert main.run_noninteractive(parse(["10.10.10.5"])) == 1
+
+
+# ---------------------------------------------------------------------------
+# run(): graceful exit on interrupt and end-of-input
+# ---------------------------------------------------------------------------
+
+def test_ctrl_c_in_the_guided_flow_exits_cleanly(monkeypatch):
+    # No target -> guided flow; the first prompt raises KeyboardInterrupt,
+    # which must become a clean exit (130), never a traceback.
+    monkeypatch.setattr("sys.argv", ["in-the-dark"])
+
+    def interrupt(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", interrupt)
+    with pytest.raises(SystemExit) as exit_info:
+        main.run()
+    assert exit_info.value.code == 130
+
+
+def test_eof_in_the_guided_flow_exits_cleanly(monkeypatch):
+    # Ctrl+D, or piped input running out, raises EOFError at a prompt.
+    # It must exit 0 with a message, not dump a Python traceback.
+    monkeypatch.setattr("sys.argv", ["in-the-dark"])
+
+    def end_of_input(*a, **k):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", end_of_input)
+    with pytest.raises(SystemExit) as exit_info:
+        main.run()
+    assert exit_info.value.code == 0

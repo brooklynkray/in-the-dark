@@ -249,15 +249,22 @@ No model is complete. What this design does **not** claim to defend:
 - The terminal honours standard control sequences (hence why cleaning them
   matters) but is not itself malicious.
 
-## 8. How to attack this model
+## 8. Testing this model (responsible disclosure)
 
-The most valuable security reports are ones that break a boundary above:
+This section is an invitation to help harden In the Dark, not a guide to
+attacking anyone with it. The code is open source, so its defences are meant to
+be examined in the open: a control you can only trust because nobody has looked
+at it is not a control at all. Every claim above is a boundary the tool asserts
+it holds. If you can make one fail, that is a finding worth reporting.
 
-1. Get user- or target-controlled input into an executed command.
-2. Bypass the flag allow-list or the target validation.
-3. Escape the results directory, or get a symlink followed on read-back.
-4. Make the tool print a forged line that looks like its own output.
-5. Get markup or script into an exported report.
+The most valuable reports break one of these boundaries:
 
-If you find one, please report it privately via the process in
-[`SECURITY.md`](../SECURITY.md).
+1. Getting user- or target-controlled input into an executed command.
+2. Bypassing the flag allow-list or the target validation.
+3. Escaping the results directory, or getting a symlink followed on read-back.
+4. Making the tool print a forged line that looks like its own output.
+5. Getting markup or script into an exported report.
+
+Please report anything you find **privately** - not in a public issue - via the
+process in [`SECURITY.md`](../SECURITY.md). You will get an acknowledgement and,
+where it is a real issue, a fix and credit.
