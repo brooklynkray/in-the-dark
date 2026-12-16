@@ -742,6 +742,9 @@ def _kerberos_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Find the domain name first - from LDAP, SMB, a TLS certificate "
             "or the box's own hostname. Almost every AD tool needs it.",
+            "Enumerate valid usernames with kerbrute against the DC - it "
+            "confirms which accounts exist from a wordlist, with no "
+            "credentials.",
             "Build a username list from other services (web pages, SMB, "
             "LDAP) and check which accounts don't require Kerberos "
             "pre-authentication - those hand you a hash to crack offline.",
@@ -751,6 +754,11 @@ def _kerberos_guidance(target: str, port: PortResult) -> Guidance:
             "your clock to the DC before assuming the creds are wrong.",
         ),
         commands=(
+            SuggestedCommand(
+                f"kerbrute userenum --dc {target} -d <domain> users.txt",
+                "confirm which usernames exist, with no credentials",
+                "kerbrute",
+            ),
             SuggestedCommand(
                 f"GetNPUsers.py <domain>/ -dc-ip {target} -usersfile users.txt -no-pass",
                 "ask the DC which accounts need no pre-authentication "
@@ -809,6 +817,11 @@ def _ldap_guidance(target: str, port: PortResult) -> Guidance:
                 "command (anonymous bind, where allowed)",
                 "ldapsearch",
             ),
+            SuggestedCommand(
+                f"netexec ldap {target} -u '' -p ''",
+                "enumerate the domain anonymously (users and password policy)",
+                "netexec",
+            ),
         ),
         notes=(
             "<base-dn> looks like DC=corp,DC=local and comes from the first "
@@ -833,12 +846,17 @@ def _winrm_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Note it and move on until you have credentials - WinRM is not "
             "worth brute-forcing.",
-            "Once you have a username and password (or hash), test whether "
-            "the account can log in here.",
-            "If it can, open an interactive shell and look for the first "
+            "Once you have a username and password (or hash), validate it "
+            "with netexec first - it marks a working login with (Pwn3d!).",
+            "If it works, open an interactive shell and look for the first "
             "flag and ways to escalate.",
         ),
         commands=(
+            SuggestedCommand(
+                f"netexec winrm {target} -u <user> -p <password>",
+                "test whether credentials can log in here, before a shell",
+                "netexec",
+            ),
             SuggestedCommand(
                 f"evil-winrm -i {target} -u <user> -p <password>",
                 "open a remote PowerShell shell with credentials you have "

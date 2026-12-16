@@ -466,6 +466,22 @@ def test_kerberos_gets_its_own_playbook():
     assert "vulnerable" not in (" ".join(advice.notes) + advice.why).lower()
 
 
+def test_kerberos_suggests_username_enumeration_with_kerbrute():
+    advice = guidance.guidance_for(TARGET, _port(service="kerberos-sec", port=88, method="probed"))
+    assert any(c.tool == "kerbrute" for c in advice.commands)
+
+
+def test_ldap_offers_anonymous_enumeration_with_netexec():
+    advice = guidance.guidance_for(TARGET, _port(service="ldap", port=389, method="probed"))
+    assert any(c.tool == "netexec" for c in advice.commands)
+
+
+def test_winrm_validates_creds_before_a_shell():
+    advice = guidance.guidance_for(TARGET, _port(service="wsman", port=5985, method="probed"))
+    assert any(c.tool == "netexec" for c in advice.commands)
+    assert any("evil-winrm" in c.command for c in advice.commands)
+
+
 def test_ldap_anonymous_bind_playbook_uses_the_right_scheme():
     plain = guidance.guidance_for(TARGET, _port(service="ldap", port=389, method="probed"))
     assert any("ldap://" in c.command for c in plain.commands)
