@@ -128,6 +128,24 @@ _ENTRIES = (
         "UnrealIRCd 3.2.8.1 is the trojaned release (CVE-2010-2075) with a "
         "built-in backdoor",
     ),
+    _Entry(
+        "drupal",
+        lambda raw, parsed: parsed is not None and (7, 0) <= parsed < (7, 58),
+        "Drupal 7 before 7.58 is open to Drupalgeddon2 (CVE-2018-7600), an "
+        "unauthenticated remote code execution flaw",
+    ),
+    _Entry(
+        "miniserv",
+        _between((1, 890), (1, 920)),
+        "Webmin 1.890 to 1.920 shipped with a backdoor (CVE-2019-15107) that "
+        "runs commands through the password-reset page",
+    ),
+    _Entry(
+        "iis",
+        _exact((6, 0)),
+        "Microsoft IIS 6.0's WebDAV has a pre-auth buffer overflow "
+        "(CVE-2017-7269, ScStoragePathFromUrl)",
+    ),
 )
 
 _VERIFY = (
@@ -136,18 +154,38 @@ _VERIFY = (
 )
 
 
-def lead_for(product: str | None, version: str | None) -> str | None:
-    """
-    A named lead for this product and version, or None if nothing famous
-    matches. The lead names the issue (and its CVE) and always says to
-    verify it - it is never a claim that the target is vulnerable.
-    """
-    if not product:
+def _version_in(text: str | None) -> str | None:
+    """Pull the first dotted-number version out of a free string, or None."""
+    if not text:
         return None
-    name = product.lower()
-    raw = (version or "").strip()
-    parsed = _parse(version)
-    for entry in _ENTRIES:
-        if entry.product in name and entry.matches(raw, parsed):
-            return entry.headline + _VERIFY
+    match = re.search(r"\d+\.\d+(?:\.\d+)*", text)
+    return match.group(0) if match else None
+
+
+def lead_for(
+    product: str | None,
+    version: str | None,
+    generator: str | None = None,
+) -> str | None:
+    """
+    A named lead for this service, or None if nothing famous matches.
+
+    Checks Nmap's product/version, and also a web page's `generator`
+    string (from the http-generator script, e.g. "Drupal 7.54") so a
+    CMS version matches too. The lead names the issue and its CVE and
+    always says to verify it - never a claim that the target is
+    vulnerable.
+    """
+    candidates = []
+    if product:
+        candidates.append((product.lower(), version))
+    if generator:
+        candidates.append((generator.lower(), _version_in(generator)))
+
+    for name, ver in candidates:
+        raw = (ver or "").strip()
+        parsed = _parse(ver)
+        for entry in _ENTRIES:
+            if entry.product in name and entry.matches(raw, parsed):
+                return entry.headline + _VERIFY
     return None
