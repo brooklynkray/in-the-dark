@@ -318,6 +318,35 @@ def test_review_shows_the_chosen_scan(monkeypatch, capsys, tmp_path):
     assert "Where to look next" in output
 
 
+def test_review_list_shows_the_folder_scans_are_saved_in(monkeypatch, capsys, tmp_path):
+    save(tmp_path)
+    feed_input(monkeypatch, ["q"])
+
+    main.review_saved_scans(tmp_path)
+    output = capsys.readouterr().out
+
+    assert f"Saved in: {tmp_path.resolve()}" in output
+
+
+def test_review_with_no_scans_says_where_they_will_be_saved(monkeypatch, capsys, tmp_path):
+    feed_input(monkeypatch, [])
+    main.review_saved_scans(tmp_path)
+    output = capsys.readouterr().out
+    assert f"saved in: {tmp_path.resolve()}" in output
+
+
+def test_saved_scan_header_shows_the_full_file_path(monkeypatch, capsys, tmp_path):
+    save(tmp_path)
+    feed_input(monkeypatch, ["1", "b", "q"])
+
+    main.review_saved_scans(tmp_path)
+    output = capsys.readouterr().out
+
+    # The absolute path to the JSON file, not just its bare name.
+    assert str(tmp_path.resolve()) in output
+    assert ".json" in output
+
+
 def test_review_rejects_out_of_range_and_path_like_input(monkeypatch, capsys, tmp_path):
     save(tmp_path)
     feed_input(monkeypatch, ["0", "2", "../../etc/passwd", "q"])

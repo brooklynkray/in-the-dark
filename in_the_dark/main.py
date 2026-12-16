@@ -6,6 +6,7 @@ import tempfile
 
 import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 
 from in_the_dark import cli
 from in_the_dark import environment
@@ -1344,7 +1345,9 @@ def display_saved_scan(saved):
     cli.section("Saved scan")
     cli.field("Target", saved.target)
     cli.field("Scanned", _format_saved_at(saved.created_at))
-    cli.field("File", saved.path.name)
+    # The full path, not just the file name, so it is always clear
+    # exactly which file on disk this is (and where to find it).
+    cli.field("File", str(saved.path.resolve()))
     display_scan_results(saved.scan_result)
 
 
@@ -1850,12 +1853,16 @@ def review_saved_scans(results_dir=storage.DEFAULT_RESULTS_DIR):
     for name, reason in skipped:
         cli.warning(f"Skipped {name}: {reason}")
 
+    folder = Path(results_dir).resolve()
+
     if not scans:
         cli.info("No saved scans yet. Run a scan and its results are saved automatically.")
+        cli.info(f"When you do, they are saved in: {folder}")
         return
 
     while True:
         cli.section("Saved scans")
+        cli.info(f"Saved in: {folder}")
         options = [
             (str(number), _describe_saved_scan(saved))
             for number, saved in enumerate(scans, 1)
