@@ -61,6 +61,7 @@ It's built for people who are learning, but it stays honest enough for people wh
 - **It explains, it doesn't just dump.** Other tools give you output and assume the knowledge. This one teaches as you go.
 - **It's honest.** A found version is a lead to verify, not a confirmed hole. It says "guessed" when Nmap guessed, and marks tools you don't have installed instead of pretending they're there.
 - **It joins the dots.** It spots a Windows **domain controller** from its ports and says so, flags an old Tomcat next to an exposed AJP port as a Ghostcat lead, and turns Nmap's script results into plain findings.
+- **It knows the classics.** It recognises famous version-specific issues — vsftpd 2.3.4's backdoor, Drupalgeddon2, the Samba and Rejetto HFS flaws behind well-known lab boxes — and names them, with the CVE, as leads to verify. It connects to nothing to do this; it reads the version Nmap already found.
 - **It's safe by design.** It never builds a shell command, never runs as root except Nmap itself (and only after you approve the exact command), and treats everything a target sends back as hostile. ([How it works safely](#how-it-works-safely).)
 
 ## Quick start
@@ -107,7 +108,8 @@ Only scan machines you're allowed to test.
 
 - **Guided Nmap scan.** Target (IPv4, IPv6 or hostname), then plain questions: scan technique, host discovery, port scope, service detection, default scripts (`-sC`), OS detection, timing, and whether to also scan UDP. You review the exact command and approve it; results are saved as JSON.
 - **Confirmed findings from Nmap's scripts** — anonymous FTP, SMB signing not required, a redirect to a virtual host (with the `/etc/hosts` line to add), paths hidden in `robots.txt`, an exposed `.git`, and more.
-- **Service playbooks** for the web, FTP, SSH, DNS, SMB, the Active Directory stack (Kerberos, LDAP, WinRM, RDP, MSRPC), databases (MySQL, MSSQL, PostgreSQL), mail (SMTP, POP3, IMAP), and Telnet, VNC, NFS, finger and SNMP. Anything else gets sensible general advice.
+- **Service playbooks** for the web, FTP, SSH, DNS, SMB, the Active Directory stack (Kerberos, LDAP, WinRM, RDP, MSRPC), databases (MySQL, MSSQL, PostgreSQL), mail (SMTP, POP3, IMAP), and Telnet, VNC, NFS, finger and SNMP. Each reacts to what Nmap found and names the exact tool to use — `wpscan` for WordPress, `smbmap`/`netexec` for SMB, `kerbrute` for Active Directory, `ssh-audit`, `dnsrecon`, and so on. Anything else gets sensible general advice.
+- **Named known-issue leads** — recognises famous product-and-version combinations (vsftpd 2.3.4, Drupalgeddon2, Samba usermap, Rejetto HFS, Webmin, and more) and names them with their CVE as leads to verify, never as confirmed vulnerabilities.
 - **Scan-wide smarts** — recognises a domain controller, flags Ghostcat on an AJP + old-Tomcat pair, and advises SMB once across ports 139 and 445.
 - **Review saved scans** without re-running Nmap.
 - **Notes and findings** with severities (info to critical), listed most severe first.
@@ -119,7 +121,7 @@ Only scan machines you're allowed to test.
 In the Dark is actively being built. It already installs as a single `in-the-dark` command and does the whole scan-to-report flow; here's what's planned next:
 
 - A published release on PyPI, so install drops the git URL — just `pipx install in-the-dark`.
-- Deeper, more specific playbooks for the services above.
+- Still more named known-issue leads, and deeper per-service playbooks (an ongoing effort).
 - More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
 - Quality-of-life touches across the whole flow.
 
