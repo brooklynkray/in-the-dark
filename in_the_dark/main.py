@@ -585,35 +585,40 @@ def display_scan_preview(target_info, scan_config, elevated):
 
     cli.subsection("Scan configuration")
 
+    # One aligned line per setting (label column wide enough for the
+    # longest label), so the whole configuration scans at a glance
+    # instead of spreading over two lines each.
+    width = 27
+
     technique_info = scan.TECHNIQUE_INFO[scan_config.technique]
-    cli.list_items("Technique", [technique_info.name])
+    cli.field("Technique", technique_info.name, width=width)
 
     host_discovery_label = (
         "Skipped (-Pn)" if scan_config.skip_host_discovery else "Enabled"
     )
-    cli.list_items("Host discovery", [host_discovery_label])
+    cli.field("Host discovery", host_discovery_label, width=width)
 
     port_info = scan.PORT_SCOPE_INFO[scan_config.port_scope]
     if scan_config.port_scope == scan.PortScope.CUSTOM:
         port_scope_label = f"{port_info.name} ({scan_config.custom_ports})"
     else:
         port_scope_label = port_info.name
-    cli.list_items("Port scope", [port_scope_label])
+    cli.field("Port scope", port_scope_label, width=width)
 
     detection_label = "Enabled" if scan_config.service_detection else "Disabled"
-    cli.list_items("Service/version detection", [detection_label])
+    cli.field("Service/version detection", detection_label, width=width)
 
     scripts_label = "Enabled" if scan_config.default_scripts else "Disabled"
-    cli.list_items("Default scripts", [scripts_label])
+    cli.field("Default scripts", scripts_label, width=width)
 
     udp_label = "Enabled (TCP + UDP)" if scan_config.udp_scan else "Disabled (TCP only)"
-    cli.list_items("UDP scan", [udp_label])
+    cli.field("UDP scan", udp_label, width=width)
 
     os_detection_label = "Enabled" if scan_config.os_detection else "Disabled"
-    cli.list_items("OS detection", [os_detection_label])
+    cli.field("OS detection", os_detection_label, width=width)
 
     timing_info = scan.TIMING_INFO[scan_config.timing]
-    cli.list_items("Timing", [timing_info.name])
+    cli.field("Timing", timing_info.name, width=width)
 
     print()
     print("In short:")

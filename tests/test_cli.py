@@ -66,3 +66,19 @@ def test_truecolor_terminal_counts_as_256_colour_capable(capsys, monkeypatch):
         capsys, monkeypatch, colour=True, term="xterm", colorterm="truecolor"
     )
     assert "\033[38;5;" in output
+
+
+# ---------------------------------------------------------------------------
+# section() - the single titled rule
+# ---------------------------------------------------------------------------
+
+def test_section_is_one_titled_rule_not_shouting_capitals(capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_COLOUR", False)
+    cli.section("Target")
+    lines = [line for line in capsys.readouterr().out.splitlines() if line]
+    # One visible line: the title as given (not upper-cased), set into a
+    # box-drawing rule the width of rule().
+    assert len(lines) == 1
+    assert lines[0].startswith("── Target ")
+    assert "TARGET" not in lines[0]
+    assert len(lines[0]) == cli.RULE_WIDTH
