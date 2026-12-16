@@ -867,8 +867,11 @@ def _rdp_guidance(target: str, port: PortResult) -> Guidance:
             "Record the NetBIOS and domain names it reveals - Nmap's "
             "rdp-ntlm-info script (part of -sC) prints them without logging "
             "in.",
-            "Note the OS build; a very old one may have a known "
-            "pre-authentication issue worth reading up on.",
+            "Check the encryption and whether Network Level Authentication "
+            "(NLA) is required; with NLA off the host is more exposed.",
+            "Note the OS build; a very old Windows may be open to BlueKeep "
+            "(CVE-2019-0708), a pre-auth flaw - a lead to verify, never "
+            "assume.",
             "Come back with found credentials for a desktop session rather "
             "than guessing passwords here.",
         ),
@@ -877,6 +880,12 @@ def _rdp_guidance(target: str, port: PortResult) -> Guidance:
                 f"xfreerdp /v:{target} /u:<user> /p:<password> +clipboard",
                 "connect to the desktop with credentials you have found",
                 "xfreerdp",
+            ),
+            SuggestedCommand(
+                f"nmap -p{port.port} --script=rdp-ntlm-info,rdp-enum-encryption "
+                f"{target}",
+                "read the names it leaks and whether NLA/encryption is on",
+                "nmap",
             ),
         ),
         notes=(
@@ -1051,7 +1060,10 @@ def _smtp_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Read the banner - it often names the mail software and the "
             "host.",
-            "Check whether VRFY or RCPT TO confirm valid usernames.",
+            "Enumerate usernames with VRFY, EXPN and RCPT TO - if one is "
+            "disabled another often still answers.",
+            "Test whether it is an open relay (will send mail for anyone) - a "
+            "finding in its own right.",
             "Note the software version for known issues.",
         ),
         commands=(
@@ -1062,8 +1074,14 @@ def _smtp_guidance(target: str, port: PortResult) -> Guidance:
             ),
             SuggestedCommand(
                 f"smtp-user-enum -M VRFY -U users.txt -t {target}",
-                "check a username list against the server",
+                "check a username list against the server (try -M RCPT too)",
                 "smtp-user-enum",
+            ),
+            SuggestedCommand(
+                f"nmap -p{port.port} --script=smtp-commands,smtp-open-relay "
+                f"{target}",
+                "list supported commands and test for an open relay",
+                "nmap",
             ),
         ),
         notes=tuple(notes),
@@ -1248,17 +1266,29 @@ def _snmp_guidance(target: str, port: PortResult) -> Guidance:
             "command line."
         ),
         checks=(
-            "Try the default community strings 'public' and 'private'.",
-            "If one works, walk the whole tree and read processes, users "
-            "and software.",
+            "Try the default community strings 'public' and 'private', and a "
+            "short wordlist - onesixtyone does this fast.",
+            "If one works, walk the whole tree; snmp-check lays out users, "
+            "processes, software and network nicely.",
             "Look carefully at process arguments - passwords are sometimes "
             "visible there.",
+            "Try SNMP v1 as well as v2c - some servers only answer v1.",
         ),
         commands=(
             SuggestedCommand(
                 f"snmpwalk -v2c -c public {target}",
                 "walk the SNMP tree with the default community string",
                 "snmpwalk",
+            ),
+            SuggestedCommand(
+                f"onesixtyone {target} public private",
+                "quickly find which community strings are valid",
+                "onesixtyone",
+            ),
+            SuggestedCommand(
+                f"snmp-check {target} -c public",
+                "formatted enumeration: users, processes, software, network",
+                "snmp-check",
             ),
         ),
         notes=(
