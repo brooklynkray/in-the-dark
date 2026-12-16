@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml"><img src="https://github.com/brooklynkray/in-the-dark/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <a href="https://pypi.org/project/in-the-dark/"><img src="https://img.shields.io/pypi/v/in-the-dark" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+">
   <a href="https://github.com/brooklynkray/in-the-dark/releases/latest"><img src="https://img.shields.io/github/v/release/brooklynkray/in-the-dark" alt="latest release"></a>
   <a href="https://buymeacoffee.com/brooklynkrm"><img src="https://img.shields.io/badge/%E2%98%95-buy%20me%20a%20coffee-ffdd00" alt="buy me a coffee"></a>
@@ -85,11 +86,20 @@ sudo apt install nmap gobuster pipx
 Then install In the Dark and run it:
 
 ```bash
-pipx install git+https://github.com/brooklynkray/in-the-dark.git
+pipx install in-the-dark
 in-the-dark
 ```
 
 That's it — `in-the-dark` now works from any folder. `pipx` keeps it in its own isolated environment, so it never clashes with your other Python tools. Update it later with `pipx upgrade in-the-dark`.
+
+<details>
+<summary>Want the very latest, straight from GitHub?</summary>
+
+```bash
+pipx install git+https://github.com/brooklynkray/in-the-dark.git
+```
+
+</details>
 
 <details>
 <summary>Prefer to run it straight from the source?</summary>
@@ -118,9 +128,8 @@ Only scan machines you're allowed to test.
 
 ## Roadmap
 
-In the Dark is actively being built. It already installs as a single `in-the-dark` command and does the whole scan-to-report flow; here's what's planned next:
+In the Dark is actively being built. It already installs from PyPI as a single `in-the-dark` command and does the whole scan-to-report flow; here's what's planned next:
 
-- A published release on PyPI, so install drops the git URL — just `pipx install in-the-dark`.
 - Still more named known-issue leads, and deeper per-service playbooks (an ongoing effort).
 - More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
 - Quality-of-life touches across the whole flow.
