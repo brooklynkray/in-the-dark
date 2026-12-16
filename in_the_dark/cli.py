@@ -215,22 +215,33 @@ def rule() -> None:
 
 def section(title: str) -> None:
     """
-    Print a top-level section heading, e.g.:
+    Print a top-level section heading as a single titled rule, e.g.:
 
-        ------------------------------------------------------------
-        TARGET
-        ------------------------------------------------------------
+        -- Target --------------------------------------------------
 
-    (rendered with the same box-drawing rule as rule() above). Use
-    this for the major stages of the flow (Target, Scan, Findings...).
-    For a lighter heading *inside* an existing section, use
-    subsection() instead - stacking two full rule blocks reads as
-    visual noise rather than structure.
+    Use this for the major stages of the flow (Target, Scan,
+    Findings...). It replaces an earlier heavier style (a full rule,
+    the title in capitals, then another full rule): a single titled
+    line is calmer, takes one row instead of three, and still reads
+    clearly as the start of a new stage. For a lighter heading *inside*
+    an existing section, use subsection() instead.
     """
+    title = clean(title)
+    prefix = "── "
+
+    # Fill the remainder of the rule width with the box-drawing dash,
+    # measured from the visible text length (the colour codes added by
+    # _style() must not count towards the width).
+    fill = max(RULE_WIDTH - len(prefix) - len(title) - 1, 0)
+    trailing = "─" * fill
+
     print()
-    rule()
-    print(_style(clean(title).upper(), "bold"))
-    rule()
+    print(
+        _style(prefix, "dim")
+        + _style(title, "bold")
+        + " "
+        + _style(trailing, "dim")
+    )
 
 
 def subsection(title: str) -> None:
