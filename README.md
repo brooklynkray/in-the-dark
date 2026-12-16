@@ -169,7 +169,7 @@ Ideas and feedback are very welcome — open an issue.
 
 ## How it works safely
 
-This tool runs other programs and handles data from the hosts it scans, so a few decisions are deliberate. If you're just using it, you don't need to read this — but if you're wondering whether it's trustworthy, here's why it is.
+This tool runs other programs and handles data from the hosts it scans, so a few decisions are deliberate. If you're just using it, you don't need to read this — but if you're wondering whether it's trustworthy, here's why it is. For the reasoned, interview-grade version — assets, adversaries, trust boundaries, the control for each threat, and an honest account of what is *not* defended — see the full [**threat model**](docs/THREAT-MODEL.md).
 
 - **No shell, ever.** Commands are built as argument lists and run with `shell=False`. A target like `10.10.10.5; rm -rf ~` reaches Nmap as one (invalid) argument, not a second command.
 - **No free-text flags.** Every option maps to a fixed, allow-listed flag. A free-text flag box would be an injection surface even without a shell (for example `--script` or output options). This is the single rule that stops a root-run Nmap from becoming a root shell.
