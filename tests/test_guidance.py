@@ -117,6 +117,39 @@ def test_guessed_http_warns_to_confirm_before_trusting_it():
     assert "guessed from the port number" in advice.caution
 
 
+def test_http_always_suggests_a_web_server_scan():
+    advice = guidance.guidance_for(TARGET, _port(product="nginx", method="probed"))
+    assert any(command.tool == "nikto" for command in advice.commands)
+
+
+def test_wordpress_is_recognised_and_gets_wpscan():
+    port = _port(
+        product="Apache httpd", method="probed",
+        scripts=(results.ScriptResult("http-generator", "WordPress 6.2"),),
+    )
+    advice = guidance.guidance_for(TARGET, port)
+    assert any(command.tool == "wpscan" for command in advice.commands)
+    assert any("WordPress" in check for check in advice.checks)
+    # The suggested command is spelled correctly, not "Wordpress".
+    assert not any("Wordpress" in check for check in advice.checks)
+    # It hints at the file extension to add to a brute-force.
+    assert any("-x php" in note for note in advice.notes)
+
+
+def test_iis_is_flagged_as_a_windows_host():
+    advice = guidance.guidance_for(
+        TARGET, _port(product="Microsoft IIS httpd", version="10.0", method="probed")
+    )
+    assert any("Windows host" in note for note in advice.notes)
+
+
+def test_plain_web_server_gets_no_cms_tool():
+    advice = guidance.guidance_for(TARGET, _port(product="nginx", method="probed"))
+    tools = [command.tool for command in advice.commands]
+    assert "wpscan" not in tools and "droopescan" not in tools
+    assert not any("looks like" in check for check in advice.checks)
+
+
 def test_https_uses_the_https_scheme_and_suggests_reading_the_certificate():
     advice = guidance.guidance_for(
         TARGET, _port(port=443, tunnel="ssl", method="probed")
@@ -189,6 +222,14 @@ def test_smb_service_names_all_route_to_smb_guidance():
         advice = guidance.guidance_for(TARGET, _port(service=name, port=445))
         assert "SMB" in advice.what
         assert any(command.tool == "smbclient" for command in advice.commands)
+
+
+def test_smb_checks_share_access_not_just_existence():
+    advice = guidance.guidance_for(TARGET, _port(service="microsoft-ds", port=445))
+    tools = [command.tool for command in advice.commands]
+    # smbmap shows read/write access; netexec reads OS/domain/signing.
+    assert "smbmap" in tools and "netexec" in tools
+    assert any("write" in check for check in advice.checks)
 
 
 def test_ssh_advises_against_brute_forcing_first():

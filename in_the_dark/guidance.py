@@ -175,6 +175,60 @@ def _http_base_url(target: str, port: PortResult) -> tuple[str, bool]:
     return f"{scheme}://{target}:{port.port}", is_tls
 
 
+# Web stacks In the Dark can name from what Nmap reported, and the tool
+# that enumerates each one. Detection is only a lead - Nmap can be wrong,
+# a banner can be faked - so the advice always says "looks like".
+_WEB_STACK_TOOLS = {
+    "wordpress": SuggestedCommand(
+        "wpscan --url {base} --enumerate vp,vt,u",
+        "enumerate WordPress plugins, themes and users",
+        "wpscan",
+    ),
+    "drupal": SuggestedCommand(
+        "droopescan scan drupal -u {base}",
+        "enumerate the Drupal version, modules and users",
+        "droopescan",
+    ),
+    "joomla": SuggestedCommand(
+        "joomscan --url {base}",
+        "enumerate the Joomla version and components",
+        "joomscan",
+    ),
+}
+
+# File extension worth adding to a content brute-force, by stack.
+_WEB_STACK_EXTENSION = {"wordpress": "php", "drupal": "php", "joomla": "php"}
+
+# How each stack is spelled when shown (so it isn't "Wordpress").
+_WEB_STACK_NAMES = {"wordpress": "WordPress", "drupal": "Drupal", "joomla": "Joomla"}
+
+
+def _port_script(port: PortResult, script_id: str) -> str | None:
+    """The output of one script that ran against this port, if it did."""
+    for script in port.scripts:
+        if script.id == script_id:
+            return script.output
+    return None
+
+
+def _web_stack(port: PortResult) -> str | None:
+    """
+    Best guess at the CMS or framework behind a web service, as a
+    lower-case key, or None. Reads Nmap's product/version/extrainfo and
+    its http-generator script (the page's own "generator" meta tag). A
+    guess, never a fact.
+    """
+    parts = [
+        port.product, port.version, port.extrainfo,
+        _port_script(port, "http-generator"),
+    ]
+    haystack = " ".join(part for part in parts if part).lower()
+    for name in _WEB_STACK_TOOLS:
+        if name in haystack:
+            return name
+    return None
+
+
 def _http_guidance(target: str, port: PortResult) -> Guidance:
     base, is_tls = _http_base_url(target, port)
 
@@ -196,8 +250,40 @@ def _http_guidance(target: str, port: PortResult) -> Guidance:
             "brute-force for hidden paths and files",
             "gobuster",
         ),
+        SuggestedCommand(
+            f"nikto -h {base}",
+            "scan the web server for known issues and misconfigurations",
+            "nikto",
+        ),
     ]
     notes = []
+
+    stack = _web_stack(port)
+    if stack:
+        tool = _WEB_STACK_TOOLS[stack]
+        checks.insert(
+            1,
+            f"This looks like {_WEB_STACK_NAMES[stack]}: enumerate it directly "
+            f"with {tool.tool}, since outdated plugins, themes and add-ons are "
+            "the usual way in.",
+        )
+        commands.append(
+            dataclasses.replace(tool, command=tool.command.format(base=base))
+        )
+        extension = _WEB_STACK_EXTENSION.get(stack)
+        if extension:
+            notes.append(
+                f"When you brute-force paths, add -x {extension} so gobuster "
+                f"also finds the .{extension} files this stack uses."
+            )
+
+    product = (port.product or "").lower()
+    if "iis" in product or "microsoft" in product:
+        notes.append(
+            "Microsoft IIS means a Windows host: line this up with any SMB, "
+            "WinRM or RDP ports, and look for .asp/.aspx pages and known IIS "
+            "paths."
+        )
 
     if is_tls:
         checks.append(
@@ -415,7 +501,11 @@ def _smb_guidance(target: str, port: PortResult) -> Guidance:
         ),
         checks=(
             "List shares with a null session - no username or password.",
-            "Connect to any interesting share and look for readable files.",
+            "Check what access you actually have to each share (read, "
+            "write), not just that it is there - a writable share can be a "
+            "foothold.",
+            "Connect to any readable share and pull the files; note anything "
+            "that looks like a config, backup or script.",
             "Enumerate users, groups and the OS version for later use.",
         ),
         commands=(
@@ -423,6 +513,16 @@ def _smb_guidance(target: str, port: PortResult) -> Guidance:
                 f"smbclient -L //{target}/ -N",
                 "list shares with no credentials",
                 "smbclient",
+            ),
+            SuggestedCommand(
+                f"smbmap -H {target}",
+                "list shares and show your read/write access to each",
+                "smbmap",
+            ),
+            SuggestedCommand(
+                f"netexec smb {target}",
+                "read the OS, domain, SMB version and signing status",
+                "netexec",
             ),
             SuggestedCommand(
                 f"enum4linux -a {target}",
