@@ -291,6 +291,20 @@ def test_dns_is_matched_on_nmaps_service_name_domain():
     assert "axfr" in commands
 
 
+def test_dns_against_an_ip_leaves_a_domain_placeholder():
+    advice = guidance.guidance_for(TARGET, _port(service="domain", port=53))
+    commands = " ".join(command.command for command in advice.commands)
+    assert "<domain>" in commands
+    assert any(command.tool == "dnsrecon" for command in advice.commands)
+
+
+def test_dns_against_a_hostname_uses_it_as_the_zone():
+    advice = guidance.guidance_for("dc.lab.thm", _port(service="domain", port=53))
+    commands = " ".join(command.command for command in advice.commands)
+    assert "dig axfr @dc.lab.thm dc.lab.thm" in commands
+    assert "<domain>" not in commands
+
+
 def test_every_new_producer_warns_when_the_service_was_guessed():
     for name, portnum in (("ftp", 21), ("microsoft-ds", 445), ("ssh", 22),
                           ("domain", 53)):
@@ -550,18 +564,31 @@ def test_mysql_playbook():
     assert "MySQL" in advice.what
     assert any("mysql -h 10.10.10.5" in c.command for c in advice.commands)
     assert any("weak" in note.lower() or "reuse" in note.lower() for note in advice.notes)
+    # Deeper: NSE enumeration and file-read via LOAD_FILE.
+    assert any(c.tool == "nmap" and "mysql-info" in c.command for c in advice.commands)
+    assert "LOAD_FILE" in " ".join(advice.checks)
 
 
 def test_mssql_playbook_mentions_command_execution():
     advice = _advice("ms-sql-s", 1433)
     assert "SQL Server" in advice.what
     assert "xp_cmdshell" in " ".join(advice.checks)
+    # Deeper: NetNTLM capture and NSE enumeration.
+    assert "NetNTLM" in " ".join(advice.checks)
+    assert any(c.tool == "nmap" and "ms-sql-info" in c.command for c in advice.commands)
+
+
+def test_mssql_on_a_nonstandard_port_passes_it_to_the_client():
+    advice = _advice("ms-sql-s", 14330)
+    assert any("-port 14330" in c.command for c in advice.commands)
 
 
 def test_postgresql_playbook():
     advice = _advice("postgresql", 5432)
     assert "PostgreSQL" in advice.what
     assert any("psql -h 10.10.10.5" in c.command for c in advice.commands)
+    # Deeper: superuser command execution via COPY FROM PROGRAM.
+    assert "FROM PROGRAM" in " ".join(advice.checks)
 
 
 def test_smtp_playbook_is_about_username_enumeration():

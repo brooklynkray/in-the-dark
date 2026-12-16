@@ -44,6 +44,7 @@ Design, and the reasons for it:
 """
 
 import dataclasses
+import ipaddress
 import re
 from dataclasses import dataclass
 
@@ -666,11 +667,25 @@ def _ssh_guidance(target: str, port: PortResult) -> Guidance:
     )
 
 
+def _looks_like_ip(value: str) -> bool:
+    """True if the target is an IP literal rather than a domain name."""
+    try:
+        ipaddress.ip_address(value.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
+
 def _dns_guidance(target: str, port: PortResult) -> Guidance:
     notes = []
     lead = _searchsploit_lead(port)
     if lead:
         notes.append(lead)
+
+    # If we're already scanning by name, use it as the zone to try; if we
+    # only have an IP, leave a placeholder, since a zone transfer needs a
+    # domain name (from a TLS cert, a web vhost, or the box's hostname).
+    domain = "<domain>" if _looks_like_ip(target) else target
 
     return Guidance(
         what="Domain Name System.",
@@ -681,15 +696,30 @@ def _dns_guidance(target: str, port: PortResult) -> Guidance:
             "occasionally a jackpot."
         ),
         checks=(
-            "Attempt a zone transfer - you need a domain name, taken from a TLS "
-            "certificate, a web vhost or the box's own hostname.",
-            "Do forward and reverse lookups to map names to addresses.",
+            "Attempt a zone transfer - the jackpot; you need a domain name, "
+            "taken from a TLS certificate, a web vhost or the box's own "
+            "hostname.",
+            "Dump every record type for the domain, and do reverse lookups to "
+            "map names to addresses.",
+            "If the zone is DNSSEC-signed, walk its NSEC/NSEC3 chain to "
+            "enumerate the names it holds.",
             "Note the server software for known issues.",
         ),
         commands=(
             SuggestedCommand(
-                f"dig axfr @{target} <domain>",
-                "attempt a zone transfer (replace <domain> with a known name)",
+                f"dig axfr @{target} {domain}",
+                "attempt a zone transfer"
+                + ("" if domain != "<domain>" else " (replace <domain> with a known name)"),
+                "dig",
+            ),
+            SuggestedCommand(
+                f"dnsrecon -n {target} -d {domain}",
+                "broader DNS enumeration: records, zone transfer and more",
+                "dnsrecon",
+            ),
+            SuggestedCommand(
+                f"dig any {domain} @{target}",
+                "dump all record types the server will return for the domain",
                 "dig",
             ),
         ),
@@ -914,6 +944,9 @@ def _mysql_guidance(target: str, port: PortResult) -> Guidance:
             "credentials found elsewhere.",
             "Once in, list the databases and look for a users or accounts "
             "table with password hashes to crack offline.",
+            "With a privileged login, try reading local files with "
+            "LOAD_FILE() - sometimes a way to grab /etc/passwd or a config "
+            "with secrets in it.",
             "Note the version for known issues.",
         ),
         commands=(
@@ -921,6 +954,12 @@ def _mysql_guidance(target: str, port: PortResult) -> Guidance:
                 f"mysql -h {target} -P {port.port} -u root",
                 "try a root login with no password",
                 "mysql",
+            ),
+            SuggestedCommand(
+                f"nmap -p{port.port} --script=mysql-empty-password,mysql-info,"
+                f"mysql-users {target}",
+                "enumerate the server, users and blank passwords without creds",
+                "nmap",
             ),
         ),
         notes=tuple(_database_lead(port)),
@@ -941,15 +980,24 @@ def _mssql_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Log in with any credentials you have found, or try the sa "
             "account with weak passwords.",
-            "Once in, check whether you can enable and use xp_cmdshell to "
-            "run commands.",
+            "Once in, enable and use xp_cmdshell to run operating-system "
+            "commands - a common jump from a database login to a shell.",
+            "Or make the server authenticate to you (xp_dirtree to a share "
+            "you control) and capture the service account's NetNTLM hash.",
             "Note the version and the Windows/domain context.",
         ),
         commands=(
             SuggestedCommand(
-                f"impacket-mssqlclient <user>:<password>@{target} -windows-auth",
+                f"impacket-mssqlclient <user>:<password>@{target} -windows-auth"
+                + ("" if port.port == 1433 else f" -port {port.port}"),
                 "log in to MSSQL with credentials you have found",
                 "impacket-mssqlclient",
+            ),
+            SuggestedCommand(
+                f"nmap -p{port.port} --script=ms-sql-info,ms-sql-ntlm-info,"
+                f"ms-sql-empty-password {target}",
+                "enumerate the instance, its Windows names and blank passwords",
+                "nmap",
             ),
         ),
         notes=tuple(_database_lead(port)),
@@ -970,6 +1018,9 @@ def _postgres_guidance(target: str, port: PortResult) -> Guidance:
             "Try the postgres account with default or weak passwords, then "
             "any credentials found elsewhere.",
             "List databases and look for tables holding users and hashes.",
+            "With a superuser login, COPY ... FROM PROGRAM can run "
+            "operating-system commands - a route from a database login to a "
+            "shell.",
             "Note the version for known issues.",
         ),
         commands=(
