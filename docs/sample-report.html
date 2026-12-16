@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In the Dark report: 10.10.10.244</title>
+<style>
+:root {
+  --bg:#0d1117; --panel:#161b22; --panel2:#1c232c; --line:#30363d;
+  --text:#e6edf3; --muted:#9aa5b1; --accent:#58a6ff;
+  --quick:#3fb950; --high:#58a6ff; --cred:#bc8cff; --lead:#d29922; --low:#8b949e;
+  --crit:#f85149; --hi:#ff7b72; --med:#d29922; --lo:#58a6ff; --info:#8b949e;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+.wrap { max-width:960px; margin:0 auto; padding:32px 20px 80px; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+header.top { border-bottom:1px solid var(--line); padding-bottom:20px; margin-bottom:28px; }
+header.top h1 { margin:0 0 4px; font-size:22px; letter-spacing:.5px; }
+header.top .sub { color:var(--muted); font-size:14px; }
+header.top .target { color:var(--accent); font-weight:600; }
+h2.section { font-size:13px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted);
+  border-bottom:1px solid var(--line); padding-bottom:8px; margin:40px 0 18px; cursor:pointer;
+  user-select:none; display:flex; align-items:center; gap:8px; }
+h2.section::before { content:"\25be"; font-size:11px; color:var(--muted); transition:transform .15s; }
+h2.section.collapsed::before { transform:rotate(-90deg); }
+.collapsible.hidden { display:none; }
+.headline { font-size:19px; font-weight:600; margin:0 0 20px; }
+.filters { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 20px; }
+.filters button { background:var(--panel); color:var(--muted); border:1px solid var(--line);
+  border-radius:20px; padding:4px 12px; font-size:12px; cursor:pointer; }
+.filters button.off { opacity:.4; text-decoration:line-through; }
+.move { background:var(--panel); border:1px solid var(--line); border-left-width:4px;
+  border-radius:8px; padding:14px 16px; margin:0 0 12px; }
+.move.tier-quick { border-left-color:var(--quick); }
+.move.tier-high { border-left-color:var(--high); }
+.move.tier-cred { border-left-color:var(--cred); }
+.move.tier-lead { border-left-color:var(--lead); }
+.move.tier-low { border-left-color:var(--low); }
+.move .mhead { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+.move .rank { color:var(--muted); font-variant-numeric:tabular-nums; }
+.move .title { font-weight:600; font-size:16px; }
+.badge { font-size:11px; text-transform:uppercase; letter-spacing:.5px; padding:2px 9px;
+  border-radius:12px; font-weight:600; white-space:nowrap; }
+.tier-quick .badge { background:rgba(63,185,80,.15); color:var(--quick); }
+.tier-high .badge { background:rgba(88,166,255,.15); color:var(--high); }
+.tier-cred .badge { background:rgba(188,140,255,.15); color:var(--cred); }
+.tier-lead .badge { background:rgba(210,153,34,.15); color:var(--lead); }
+.tier-low .badge { background:rgba(139,148,158,.15); color:var(--low); }
+.ports { color:var(--muted); font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.move .why { margin:2px 0; }
+.move .next { color:var(--muted); font-size:14px; margin-top:4px; }
+.move .next b { color:var(--text); font-weight:600; }
+.attck { margin-top:8px; display:flex; flex-wrap:wrap; gap:6px; }
+.attck a { font-size:11px; font-family:ui-monospace,monospace; background:var(--panel2);
+  border:1px solid var(--line); border-radius:4px; padding:2px 7px; color:var(--muted); }
+.attck a:hover { color:var(--accent); border-color:var(--accent); text-decoration:none; }
+table { width:100%; border-collapse:collapse; margin:0 0 10px; font-size:14px; }
+th,td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+td.mono,.mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.sev { font-size:11px; font-weight:700; padding:2px 8px; border-radius:4px; }
+.sev-critical{background:rgba(248,81,73,.2);color:var(--crit);}
+.sev-high{background:rgba(255,123,114,.2);color:var(--hi);}
+.sev-medium{background:rgba(210,153,34,.2);color:var(--med);}
+.sev-low{background:rgba(88,166,255,.2);color:var(--lo);}
+.sev-info{background:rgba(139,148,158,.2);color:var(--info);}
+.card { background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  padding:14px 16px; margin:0 0 12px; }
+.card h3 { margin:0 0 8px; font-size:15px; }
+.card h3 .svc { color:var(--muted); font-weight:400; font-size:13px; }
+.card .kv { margin:4px 0; } .card .kv b { color:var(--muted); font-weight:600; }
+.card ol { margin:8px 0; padding-left:22px; } .card li { margin:3px 0; }
+pre { background:#010409; border:1px solid var(--line); border-radius:6px; padding:12px;
+  overflow-x:auto; font-size:13px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:var(--text); margin:8px 0; }
+pre .cmt { color:var(--low); }
+.lead { background:rgba(210,153,34,.08); border:1px solid rgba(210,153,34,.3);
+  border-radius:6px; padding:8px 12px; margin:6px 0; font-size:14px; }
+.fact { color:var(--quick); } .fact .sid { color:var(--muted); font-size:12px; }
+.muted { color:var(--muted); }
+footer { margin-top:50px; padding-top:20px; border-top:1px solid var(--line);
+  color:var(--muted); font-size:13px; }
+.disclaimer { background:var(--panel); border:1px solid var(--line); border-radius:6px;
+  padding:10px 14px; font-size:13px; color:var(--muted); margin-bottom:24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+<h1>In the Dark</h1>
+<div class="sub">Reconnaissance report for <span class="target">10.10.10.244</span></div>
+<div class="sub">Scanned 2026-12-16 07:00 UTC &middot; report generated 2026-12-16 07:00 UTC &middot; In the Dark v0.7.0</div>
+</header>
+<div class="disclaimer">For authorised security testing and education only. Every version-based lead is something to verify against the target, not a confirmed vulnerability. Findings are the tester's own observations.</div>
+<h2 class="section">Opening read</h2>
+<div class="collapsible">
+<p class="headline">This looks like a web-facing host. Nmap&#x27;s best OS guess: Linux 4.15 - 5.8.</p>
+<div class="filters">
+<button data-tier="tier-quick">Quick win</button>
+<button data-tier="tier-high">High-value surface</button>
+<button data-tier="tier-cred">Credential reuse</button>
+<button data-tier="tier-lead">Lead to verify</button>
+<button data-tier="tier-low">Lower priority</button>
+</div>
+<div class="move tier-quick">
+<div class="mhead">
+<span class="rank">1.</span>
+<span class="badge">Quick win</span>
+<span class="title">Mirror anonymous FTP</span>
+<span class="ports">21/tcp</span>
+</div>
+<div class="why">Anonymous login is allowed - the files it serves often hold configs, backups, source or credentials.</div>
+<div class="next"><b>Next:</b> Read everything offline, then reuse any credentials you find on the other services.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1078/" target="_blank" rel="noopener" title="Valid Accounts">T1078 Valid Accounts</a>
+<a href="https://attack.mitre.org/techniques/T1552/001/" target="_blank" rel="noopener" title="Unsecured Credentials: Credentials In Files">T1552.001 Unsecured Credentials: Credentials In Files</a>
+</div>
+</div>
+<div class="move tier-high">
+<div class="mhead">
+<span class="rank">2.</span>
+<span class="badge">High-value surface</span>
+<span class="title">Enumerate the web service(s)</span>
+<span class="ports">80/tcp</span>
+</div>
+<div class="why">The web surface is usually the broadest way in - the content you discover and the app itself.</div>
+<div class="next"><b>Next:</b> Paths, versions and credentials found here feed almost every other service.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1595/003/" target="_blank" rel="noopener" title="Active Scanning: Wordlist Scanning">T1595.003 Active Scanning: Wordlist Scanning</a>
+<a href="https://attack.mitre.org/techniques/T1190/" target="_blank" rel="noopener" title="Exploit Public-Facing Application">T1190 Exploit Public-Facing Application</a>
+</div>
+</div>
+<div class="move tier-high">
+<div class="mhead">
+<span class="rank">3.</span>
+<span class="badge">High-value surface</span>
+<span class="title">Probe the database(s)</span>
+<span class="ports">3306/tcp</span>
+</div>
+<div class="why">A directly reachable database may take a blank or default login, and from there allow file read or command execution.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1190/" target="_blank" rel="noopener" title="Exploit Public-Facing Application">T1190 Exploit Public-Facing Application</a>
+<a href="https://attack.mitre.org/techniques/T1078/" target="_blank" rel="noopener" title="Valid Accounts">T1078 Valid Accounts</a>
+</div>
+</div>
+<div class="move tier-cred">
+<div class="mhead">
+<span class="rank">4.</span>
+<span class="badge">Credential reuse</span>
+<span class="title">Reuse every credential, everywhere</span>
+<span class="ports">21/tcp, 22/tcp, 139/tcp, 445/tcp, 3306/tcp</span>
+</div>
+<div class="why">Several services here take logins (21/tcp, 22/tcp, 139/tcp, 445/tcp, 3306/tcp). Any username or password you turn up on one is worth trying on all of them before you brute-force anything.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1078/" target="_blank" rel="noopener" title="Valid Accounts">T1078 Valid Accounts</a>
+<a href="https://attack.mitre.org/techniques/T1110/004/" target="_blank" rel="noopener" title="Credential Stuffing">T1110.004 Credential Stuffing</a>
+</div>
+</div>
+<div class="move tier-lead">
+<div class="mhead">
+<span class="rank">5.</span>
+<span class="badge">Lead to verify</span>
+<span class="title">Verify the vsftpd version lead</span>
+<span class="ports">21/tcp</span>
+</div>
+<div class="why">vsftpd 2.3.4 is the release that shipped with a backdoor (CVE-2011-2523): a &#x27;:)&#x27; in the username opens a root shell on port 6200. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1595/002/" target="_blank" rel="noopener" title="Active Scanning: Vulnerability Scanning">T1595.002 Active Scanning: Vulnerability Scanning</a>
+</div>
+</div>
+<div class="move tier-lead">
+<div class="mhead">
+<span class="rank">6.</span>
+<span class="badge">Lead to verify</span>
+<span class="title">Verify the OpenSSH version lead</span>
+<span class="ports">22/tcp</span>
+</div>
+<div class="why">OpenSSH before 7.7 allows username enumeration (CVE-2018-15473), a way to confirm which accounts exist before trying passwords. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1595/002/" target="_blank" rel="noopener" title="Active Scanning: Vulnerability Scanning">T1595.002 Active Scanning: Vulnerability Scanning</a>
+</div>
+</div>
+<div class="move tier-lead">
+<div class="mhead">
+<span class="rank">7.</span>
+<span class="badge">Lead to verify</span>
+<span class="title">Verify the Apache httpd version lead</span>
+<span class="ports">80/tcp</span>
+</div>
+<div class="why">Apache httpd 2.4.49 and 2.4.50 carry the path-traversal and RCE flaw (CVE-2021-41773, CVE-2021-42013). Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1595/002/" target="_blank" rel="noopener" title="Active Scanning: Vulnerability Scanning">T1595.002 Active Scanning: Vulnerability Scanning</a>
+</div>
+</div>
+<div class="move tier-lead">
+<div class="mhead">
+<span class="rank">8.</span>
+<span class="badge">Lead to verify</span>
+<span class="title">Verify the Samba smbd version lead</span>
+<span class="ports">139/tcp</span>
+</div>
+<div class="why">Samba 3.5.0 to 4.6.4 is in the SambaCry range (CVE-2017-7494): remote code execution through a writable share. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1595/002/" target="_blank" rel="noopener" title="Active Scanning: Vulnerability Scanning">T1595.002 Active Scanning: Vulnerability Scanning</a>
+</div>
+</div>
+<div class="move tier-low">
+<div class="mhead">
+<span class="rank">9.</span>
+<span class="badge">Lower priority</span>
+<span class="title">Leave SSH until you have credentials</span>
+<span class="ports">22/tcp</span>
+</div>
+<div class="why">Modern SSH is hard to attack blind - don&#x27;t burn time brute-forcing it. Come back once you have credentials from elsewhere.</div>
+<div class="attck">
+<a href="https://attack.mitre.org/techniques/T1110/" target="_blank" rel="noopener" title="Brute Force">T1110 Brute Force</a>
+</div>
+</div>
+</div>
+<h2 class="section">Attack surface</h2>
+<div class="collapsible">
+<table><tr><th>Port</th><th>Service</th><th>Product and version</th></tr>
+<tr><td class='mono'>21/tcp</td><td>ftp</td><td class='mono'>vsftpd 2.3.4</td></tr>
+<tr><td class='mono'>22/tcp</td><td>ssh</td><td class='mono'>OpenSSH 7.2p2 (Ubuntu)</td></tr>
+<tr><td class='mono'>80/tcp</td><td>http</td><td class='mono'>Apache httpd 2.4.49</td></tr>
+<tr><td class='mono'>139/tcp</td><td>netbios-ssn</td><td class='mono'>Samba smbd 4.6</td></tr>
+<tr><td class='mono'>445/tcp</td><td>microsoft-ds</td><td class='mono'>Samba smbd 4.6</td></tr>
+<tr><td class='mono'>3306/tcp</td><td>mysql</td><td class='mono'>MySQL 5.7.33</td></tr>
+</table></div>
+<h2 class="section">Findings</h2><div class="collapsible"><p class="muted">No findings were recorded for this scan.</p></div>
+<h2 class="section">Where to look next</h2>
+<div class="collapsible">
+<p class="muted">Automated next-step suggestions, from the open ports and the versions Nmap reported. A version match is a lead to verify, not a confirmed vulnerability.</p>
+<div class="card">
+<h3>21/tcp <span class="svc">ftp</span></h3>
+<p class="kv"><b>What it is:</b> File Transfer Protocol.</p>
+<p class="kv"><b>Why it matters:</b> A frequent quick win: it often allows anonymous login, and the files it serves - or accepts, if the directory is writable - can hand you credentials, source code or a foothold.</p>
+<p class="kv"><b>Check next:</b></p><ol>
+<li>Try an anonymous login (user &#x27;anonymous&#x27;, any password) and list what is there.</li>
+<li>If anonymous works, mirror the whole thing and read it offline - look for configs, backups, source and files with passwords in them.</li>
+<li>Test whether you can upload a file; a writable FTP directory that the web server also serves is a path to a web shell.</li>
+<li>If it wants real credentials, come back once you have found some elsewhere and reuse them here.</li>
+</ol>
+<pre><span class="cmt"># connect, then log in as &#x27;anonymous&#x27; to test anonymous access</span>
+ftp 10.10.10.244
+<span class="cmt"># list the root anonymously, without an interactive session</span>
+curl ftp://10.10.10.244/ --user anonymous:anonymous
+<span class="cmt"># mirror everything anonymous FTP exposes, to read offline</span>
+wget -m --no-passive ftp://anonymous:anonymous@10.10.10.244/</pre>
+<div class="lead">vsftpd 2.3.4 is the release that shipped with a backdoor (CVE-2011-2523): a &#x27;:)&#x27; in the username opens a root shell on port 6200. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="lead">vsftpd 2.3.4: look for known issues with &#x27;searchsploit vsftpd 2.3.4&#x27;. Treat any hit as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+</div>
+<div class="card">
+<h3>22/tcp <span class="svc">ssh</span></h3>
+<p class="kv"><b>What it is:</b> Secure Shell - remote administration.</p>
+<p class="kv"><b>Why it matters:</b> Almost always open and almost never the initial way in by itself: modern SSH is hard to attack blind, so don&#x27;t burn time brute-forcing it. Its value is later, once you have found credentials elsewhere.</p>
+<p class="kv"><b>Check next:</b></p><ol>
+<li>Record the version string and host key - useful for spotting a reused key or a known-vulnerable build.</li>
+<li>Audit the algorithms and configuration with ssh-audit; it also flags a build with known issues.</li>
+<li>Note which authentication methods it offers (password versus key-only); &#x27;ssh -v&#x27; shows them as it connects.</li>
+<li>Come back to it with any usernames or credentials you find on other services rather than brute-forcing it first.</li>
+</ol>
+<pre><span class="cmt"># grab the SSH banner and version</span>
+nc 10.10.10.244 22
+<span class="cmt"># audit the algorithms and flag a known-vulnerable build</span>
+ssh-audit 10.10.10.244
+<span class="cmt"># fetch the host keys, to spot a key reused across boxes</span>
+ssh-keyscan 10.10.10.244</pre>
+<div class="lead">OpenSSH before 7.7 allows username enumeration (CVE-2018-15473), a way to confirm which accounts exist before trying passwords. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="lead">OpenSSH 7.2p2: look for known issues with &#x27;searchsploit OpenSSH 7.2p2&#x27;. Treat any hit as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+</div>
+<div class="card">
+<h3>80/tcp <span class="svc">http</span></h3>
+<p class="kv"><b>What it is:</b> A web service. The most common foothold on a lab box.</p>
+<p class="kv"><b>Why it matters:</b> Web apps carry the widest range of issues: hidden pages, login forms, file uploads, and known flaws in the server or the app running on it.</p>
+<p class="kv"><b>Check next:</b></p><ol>
+<li>Fingerprint the stack: which web server, framework and, if any, CMS.</li>
+<li>Brute-force for hidden paths and files - admin panels, backups, uploads.</li>
+<li>Read the page source, and check robots.txt and sitemap.xml for paths the site itself points at.</li>
+</ol>
+<pre><span class="cmt"># fingerprint the server, framework and any CMS</span>
+whatweb http://10.10.10.244
+<span class="cmt"># brute-force for hidden paths and files</span>
+gobuster dir -u http://10.10.10.244 -w &lt;wordlist&gt;
+<span class="cmt"># scan the web server for known issues and misconfigurations</span>
+nikto -h http://10.10.10.244</pre>
+<div class="lead">Apache httpd 2.4.49 and 2.4.50 carry the path-traversal and RCE flaw (CVE-2021-41773, CVE-2021-42013). Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="lead">Apache httpd 2.4.49: look for known issues with &#x27;searchsploit Apache httpd 2.4.49&#x27;. Treat any hit as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+</div>
+<div class="card">
+<h3>139/tcp <span class="svc">netbios-ssn</span></h3>
+<p class="kv"><b>What it is:</b> Windows file sharing (SMB/CIFS).</p>
+<p class="kv"><b>Why it matters:</b> Commonly misconfigured on lab boxes. A null (unauthenticated) session can often list shares, users and the OS version, and sometimes read files outright.</p>
+<p class="kv"><b>Check next:</b></p><ol>
+<li>List shares with a null session - no username or password.</li>
+<li>Check what access you actually have to each share (read, write), not just that it is there - a writable share can be a foothold.</li>
+<li>Connect to any readable share and pull the files; note anything that looks like a config, backup or script.</li>
+<li>Enumerate users, groups and the OS version for later use.</li>
+</ol>
+<pre><span class="cmt"># list shares with no credentials</span>
+smbclient -L //10.10.10.244/ -N
+<span class="cmt"># list shares and show your read/write access to each</span>
+smbmap -H 10.10.10.244
+<span class="cmt"># read the OS, domain, SMB version and signing status</span>
+netexec smb 10.10.10.244
+<span class="cmt"># broad SMB enumeration: shares, users and OS</span>
+enum4linux -a 10.10.10.244</pre>
+<div class="lead">Samba 3.5.0 to 4.6.4 is in the SambaCry range (CVE-2017-7494): remote code execution through a writable share. Treat this as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="lead">Samba smbd 4.6: look for known issues with &#x27;searchsploit Samba smbd 4.6&#x27;. Treat any hit as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+</div>
+<div class="card">
+<h3>445/tcp <span class="svc">microsoft-ds</span></h3>
+<p class="muted">Another way into the service on 139/tcp - see its guidance above.</p>
+</div>
+<div class="card">
+<h3>3306/tcp <span class="svc">mysql</span></h3>
+<p class="kv"><b>What it is:</b> MySQL / MariaDB database server.</p>
+<p class="kv"><b>Why it matters:</b> A database often holds the application&#x27;s user accounts and password hashes - the keys to the rest of the box. Some are left open with a blank root password or a reused one, and a logged-in session can sometimes read local files.</p>
+<p class="kv"><b>Check next:</b></p><ol>
+<li>Try to log in - root with a blank password, then any credentials found elsewhere.</li>
+<li>Once in, list the databases and look for a users or accounts table with password hashes to crack offline.</li>
+<li>With a privileged login, try reading local files with LOAD_FILE() - sometimes a way to grab /etc/passwd or a config with secrets in it.</li>
+<li>Note the version for known issues.</li>
+</ol>
+<pre><span class="cmt"># try a root login with no password</span>
+mysql -h 10.10.10.244 -P 3306 -u root
+<span class="cmt"># enumerate the server, users and blank passwords without creds</span>
+nmap -p3306 --script=mysql-empty-password,mysql-info,mysql-users 10.10.10.244</pre>
+<div class="lead">MySQL 5.7.33: look for known issues with &#x27;searchsploit MySQL 5.7.33&#x27;. Treat any hit as a lead to verify against this target, not a confirmed vulnerability - versions can be faked and distributions backport fixes.</div>
+<div class="lead">Try the obvious weak logins first (default or blank passwords), then reuse any credentials you have already found - databases are more often reached with found creds than cracked blind.</div>
+</div>
+</div>
+<h2 class="section">Confirmed by Nmap's scripts</h2>
+<div class="collapsible">
+<p class="fact">✓ <b>21/tcp:</b> Anonymous FTP login is allowed. Log in with the username &#x27;anonymous&#x27; and any password, then list and download files. <span class="sid">(ftp-anon)</span></p>
+<p class="fact">✓ <b>80/tcp:</b> Page title: &quot;Home&quot;. <span class="sid">(http-title)</span></p>
+</div>
+<h2 class="section">Notes</h2>
+<div class="collapsible">
+<p class="muted">No notes were recorded for this scan.</p>
+</div>
+<h2 class="section">Scan details</h2>
+<div class="collapsible">
+<p class="kv"><b>Command:</b></p><pre>[&#x27;nmap&#x27;, &#x27;-sT&#x27;, &#x27;-sV&#x27;, &#x27;-sC&#x27;, &#x27;10.10.10.244&#x27;]</pre>
+<p class="kv"><b>Closest OS guesses (no exact match):</b></p><ul>
+<li>Linux 4.15 - 5.8 (96%)</li>
+</ul>
+<p class="muted mono">Source file: scan-20261216T070000Z-be14d75a.json</p>
+</div>
+<footer>Generated by <a href="https://github.com/brooklynkray/in-the-dark" target="_blank" rel="noopener">In the Dark</a>. Section headings collapse; the opening read filters by tier.</footer>
+</div>
+<script>
+document.querySelectorAll('h2.section').forEach(function(h){
+  h.addEventListener('click', function(){
+    h.classList.toggle('collapsed');
+    var body = h.nextElementSibling;
+    if (body && body.classList.contains('collapsible')) body.classList.toggle('hidden');
+  });
+});
+document.querySelectorAll('.filters button').forEach(function(b){
+  b.addEventListener('click', function(){
+    b.classList.toggle('off');
+    var tier = b.getAttribute('data-tier');
+    var hide = b.classList.contains('off');
+    document.querySelectorAll('.move.'+tier).forEach(function(m){
+      m.style.display = hide ? 'none' : '';
+    });
+  });
+});
+</script>
+</body>
+</html>

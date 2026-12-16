@@ -54,7 +54,11 @@ It's built for people who are learning, but it stays honest enough for people wh
 **4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up — or an interactive, single-file **HTML report** you can open in any browser or hand to someone else. The opening read is its centrepiece, with clickable ATT&CK links and collapsible sections; it's fully self-contained, so it needs no internet and phones nowhere.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/report.png" alt="The exported Markdown report" width="620">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/opening-read.png" alt="The interactive HTML report, led by the opening read and ATT&CK-tagged moves" width="820">
+</p>
+
+<p align="center">
+  <sub><a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/sample-report.html">▶ Open a live sample report in your browser</a> &nbsp;·&nbsp; synthetic demo host, nothing real</sub>
 </p>
 
 ## Why it's different
