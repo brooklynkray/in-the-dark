@@ -12,8 +12,8 @@
 
 <p align="center">
   <b>The recon tool that explains itself.</b><br>
-  It runs Nmap for you, tells you what it found and what to do next,<br>
-  helps you dig into web services, and writes up your notes as a report.
+  It runs Nmap for you, opens every scan with a ranked plan of where to start,<br>
+  explains what it found and which tools to use, and writes it all up as a report.
 </p>
 
 <p align="center">
@@ -59,6 +59,7 @@ It's built for people who are learning, but it stays honest enough for people wh
 
 ## Why it's different
 
+- **It opens with a plan.** Before any port-by-port detail, it reads the whole host at once and hands you a *ranked* list of where to start — quick wins first, slow brute-force last — each tagged with its [MITRE ATT&CK](https://attack.mitre.org/) technique. Most tools dump the ports and leave the thinking to you.
 - **It explains, it doesn't just dump.** Other tools give you output and assume the knowledge. This one teaches as you go.
 - **It's honest.** A found version is a lead to verify, not a confirmed hole. It says "guessed" when Nmap guessed, and marks tools you don't have installed instead of pretending they're there.
 - **It joins the dots.** It spots a Windows **domain controller** from its ports and says so, flags an old Tomcat next to an exposed AJP port as a Ghostcat lead, and turns Nmap's script results into plain findings.
@@ -159,7 +160,7 @@ When the guidance points you at a tool it doesn't ship with — `wpscan`, `smbma
 
 ## Roadmap
 
-In the Dark is actively being built. It already installs from PyPI as a single `in-the-dark` command and does the whole scan-to-report flow; here's what's planned next:
+In the Dark is actively being built. It already installs from PyPI as a single `in-the-dark` command and does the whole flow — scan, reason, enumerate, report; here's what's planned next:
 
 - Still more named known-issue leads, and deeper per-service playbooks (an ongoing effort).
 - More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
