@@ -19,6 +19,7 @@ from in_the_dark import notes
 from in_the_dark import ports
 from in_the_dark import report
 from in_the_dark import report_html
+from in_the_dark import searchsploit
 from in_the_dark import results
 from in_the_dark import scan
 from in_the_dark import script_facts
@@ -1818,6 +1819,109 @@ def explore_web(saved, notebook):
     return updated
 
 
+def explore_exploits(saved, notebook):
+    """
+    Search the local Exploit-DB copy (searchsploit) for a service's
+    version, list the candidates, and offer to save them as a note.
+
+    Offline and local: it greps a database on disk, makes no network
+    connection, and never contacts the target. A match is a lead to
+    verify, not proof the target is vulnerable.
+    """
+
+    targets = searchsploit.version_targets(saved)
+    if not targets:
+        cli.info(
+            "This scan has no service with a product and version to look up. "
+            "Run it with service detection on (the default) to get versions."
+        )
+        return notebook
+
+    if not _tool_installed(searchsploit.SEARCHSPLOIT):
+        cli.warning(
+            "searchsploit isn't installed. It comes with Exploit-DB: "
+            "'sudo apt install exploitdb' (Kali/Debian), or install the "
+            "'exploitdb' package on Arch."
+        )
+        return notebook
+
+    index = _pick(
+        "Which service's version should I look up?",
+        [(f"{t.product} {t.version or ''}".strip(), t.port_label) for t in targets],
+    )
+    if index is None:
+        return notebook
+    chosen = targets[index]
+
+    cli.info("Searching your local Exploit-DB copy (offline, nothing is sent)...")
+    result = executor.run(
+        searchsploit.build_argv(chosen.terms),
+        timeout=searchsploit.SEARCHSPLOIT_TIMEOUT_SECONDS,
+    )
+
+    if result.executable_not_found:
+        cli.error("searchsploit could not be started.")
+        return notebook
+
+    cli.subsection("Exploit-DB candidates")
+    if result.timed_out:
+        cli.warning("searchsploit didn't finish in time and was stopped.")
+        return notebook
+    if result.return_code != 0:
+        cli.warning(f"searchsploit exited with an error (exit code {result.return_code}).")
+        if result.stderr.strip():
+            cli.list_items("searchsploit said", result.stderr.strip().splitlines()[-5:])
+        return notebook
+
+    exploits = searchsploit.parse_output(result.stdout)
+    version_label = f"{chosen.product} {chosen.version or ''}".strip()
+
+    if not exploits:
+        cli.info(f"No Exploit-DB entries matched {version_label}.")
+        cli.info(
+            "That's not a clean bill of health - it only means nothing in "
+            "the local database matched these terms."
+        )
+        return notebook
+
+    cli.warning(
+        f"{len(exploits)} Exploit-DB candidate(s) for {version_label} - "
+        "leads to verify, NOT confirmation the target is vulnerable:"
+    )
+    for exploit in exploits:
+        cli.line(searchsploit.describe(exploit), indent=2)
+    if len(exploits) >= searchsploit.MAX_RESULTS:
+        cli.warning(f"Stopped listing at {searchsploit.MAX_RESULTS} candidates.")
+    cli.info(
+        "Read one with 'searchsploit -x <path>', or look it up by its "
+        "EDB id at exploit-db.com. Check the version and platform really "
+        "match before you rely on it."
+    )
+
+    answer = input("Save these candidates as a note on this port? [Y/n] ").strip().lower()
+    if answer in ("n", "no"):
+        return notebook
+
+    port_number, protocol = chosen.port_label.split("/")
+    titles = "; ".join(e.title for e in exploits[:15])
+    note = notes.Note(
+        created_at=storage.now_utc().isoformat(),
+        text=(f"searchsploit: {len(exploits)} Exploit-DB candidate(s) for "
+              f"{version_label} (verify): {titles}"),
+        port=int(port_number),
+        protocol=protocol,
+    )
+    try:
+        updated = notebook.add(note)
+        notes.save_notes(saved.path, updated)
+    except (OSError, ValueError) as error:
+        cli.warning(f"Could not save the note: {error}")
+        return notebook
+
+    cli.success("Saved as a note.")
+    return updated
+
+
 def work_on_scan(saved):
     """
     Show a saved scan with its notes, and let the user add notes and
@@ -1857,6 +1961,7 @@ def work_on_scan(saved):
             ("5", "Export a Markdown report"),
             ("6", "Export an interactive HTML report"),
             ("7", "Explore a web service (gobuster)"),
+            ("8", "Search Exploit-DB for a version (searchsploit)"),
             ("b", "Back"),
         ])
 
@@ -1880,8 +1985,10 @@ def work_on_scan(saved):
             continue
         elif choice == "7":
             notebook = explore_web(saved, notebook)
+        elif choice == "8":
+            notebook = explore_exploits(saved, notebook)
         else:
-            cli.warning("Invalid choice. Enter 1 to 7, or b.")
+            cli.warning("Invalid choice. Enter 1 to 8, or b.")
             continue
 
         display_notes(notebook)

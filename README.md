@@ -45,7 +45,7 @@ It's built for people who are learning, but it stays honest enough for people wh
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="Guided analysis: confirmed findings and what to do next" width="820">
 </p>
 
-**3. Dig deeper where it counts.** Found a web service? It runs a guided `gobuster` scan and explains every path it finds.
+**3. Dig deeper where it counts.** Found a web service? It runs a guided `gobuster` scan and explains every path it finds. Spotted a product and version? It can run `searchsploit` against your **local, offline** Exploit-DB copy and list the candidate exploits — honestly flagged as leads to verify, never as proof.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan" width="820">
@@ -68,7 +68,7 @@ It's built for people who are learning, but it stays honest enough for people wh
 
 ## Quick start
 
-You need **Python 3.11+** and **Nmap**. `gobuster` is optional, for the web step.
+You need **Python 3.11+** and **Nmap**. `gobuster` (web step) and `searchsploit` / Exploit-DB (offline exploit search) are optional; the tool tells you when a step needs one and how to install it.
 
 First install those, plus `pipx` (which installs Python apps cleanly).
 
@@ -142,6 +142,7 @@ The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>
 - **Review saved scans** without re-running Nmap.
 - **Notes and findings** with severities (info to critical), listed most severe first.
 - **Guided web content discovery** with `gobuster`, results explained by status code.
+- **Offline Exploit-DB search** with `searchsploit` — builds the query from a service's product and version, lists the candidate exploits (with their EDB ids), and saves them as a note. It's local and makes no network connection, so it gives nothing away; a match is a lead to verify, never confirmation the target is vulnerable.
 - **Markdown reports** you can paste straight into a write-up - and they carry the full "where to look next" guidance and named leads, not just the raw ports, so the report is as useful as the live session.
 - **Interactive HTML reports** — one self-contained file (no internet, no external anything) built around the opening read, with clickable ATT&CK links, tier filtering and collapsible sections. Open it in a browser or hand it to someone else.
 
@@ -153,6 +154,7 @@ In the Dark names every tool it suggests, so you can go and read its real docume
 - **Nmap: Network Scanning** — the complete book, free online: <https://nmap.org/book/>
 - **Nmap NSE scripts** (what `-sC` actually runs): <https://nmap.org/nsedoc/>
 - **gobuster** (the guided web step): <https://github.com/OJ/gobuster>
+- **searchsploit / Exploit-DB** (the offline exploit search): <https://www.exploit-db.com/searchsploit>
 
 When the guidance points you at a tool it doesn't ship with — `wpscan`, `smbmap`, `netexec`, `kerbrute`, `ssh-audit`, `dnsrecon` and the rest — look up that project's own docs; In the Dark tells you the command to start from, and the tool's manual tells you the rest.
 
