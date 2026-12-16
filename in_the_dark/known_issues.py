@@ -146,6 +146,30 @@ _ENTRIES = (
         "Microsoft IIS 6.0's WebDAV has a pre-auth buffer overflow "
         "(CVE-2017-7269, ScStoragePathFromUrl)",
     ),
+    _Entry(
+        "samba",
+        _between((3, 0, 20), (3, 0, 25)),
+        "Samba 3.0.20 to 3.0.25 is open to the 'username map script' command "
+        "injection (CVE-2007-2447), an unauthenticated RCE",
+    ),
+    _Entry(
+        "httpfileserver",
+        lambda raw, parsed: parsed is not None and parsed[:2] == (2, 3),
+        "Rejetto HTTP File Server (HFS) 2.3 has an unauthenticated remote "
+        "code execution flaw (CVE-2014-6287)",
+    ),
+    _Entry(
+        "realvnc",
+        _raw_contains("4.1.1"),
+        "RealVNC 4.1.1 has an authentication bypass (CVE-2006-2369): it can "
+        "accept a 'none' security type the client chose",
+    ),
+    _Entry(
+        "opensmtpd",
+        lambda raw, parsed: parsed is not None and (6, 6, 0) <= parsed < (6, 6, 2),
+        "OpenSMTPD 6.6.0 to 6.6.1 is affected by CVE-2020-7247, a remote "
+        "command execution flaw",
+    ),
 )
 
 _VERIFY = (

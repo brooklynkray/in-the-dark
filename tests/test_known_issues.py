@@ -27,6 +27,11 @@ from in_the_dark import known_issues
     ("Drupal", "7.54", "CVE-2018-7600"),
     ("MiniServ httpd", "1.910", "CVE-2019-15107"),
     ("Microsoft IIS httpd", "6.0", "CVE-2017-7269"),
+    ("Samba smbd", "3.0.20-Debian", "CVE-2007-2447"),
+    ("HttpFileServer httpd", "2.3", "CVE-2014-6287"),
+    ("HttpFileServer httpd", "2.3c", "CVE-2014-6287"),
+    ("RealVNC", "4.1.1", "CVE-2006-2369"),
+    ("OpenSMTPD", "6.6.1", "CVE-2020-7247"),
 ])
 def test_famous_versions_get_a_named_lead(product, version, needle):
     lead = known_issues.lead_for(product, version)
@@ -48,6 +53,10 @@ def test_famous_versions_get_a_named_lead(product, version, needle):
     ("Drupal", "7.58"),        # the Drupalgeddon2 fix
     ("MiniServ httpd", "1.930"),  # patched Webmin
     ("Microsoft IIS httpd", "10.0"),  # modern IIS
+    ("Samba smbd", "3.0.28"),  # past the usermap range
+    ("HttpFileServer httpd", "2.4"),  # not the 2.3 line
+    ("RealVNC", "4.1.3"),      # patched RealVNC
+    ("OpenSMTPD", "6.6.2"),    # the OpenSMTPD fix
 ])
 def test_near_miss_versions_stay_quiet(product, version):
     assert known_issues.lead_for(product, version) is None
