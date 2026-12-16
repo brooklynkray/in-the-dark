@@ -82,3 +82,26 @@ def test_section_is_one_titled_rule_not_shouting_capitals(capsys, monkeypatch):
     assert lines[0].startswith("── Target ")
     assert "TARGET" not in lines[0]
     assert len(lines[0]) == cli.RULE_WIDTH
+
+
+# ---------------------------------------------------------------------------
+# explain() - full vs brief detail
+# ---------------------------------------------------------------------------
+
+def test_explain_full_shows_rationale_and_cost(capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_COLOUR", False)
+    monkeypatch.setattr(cli, "_DETAIL", "full")
+    cli.explain("Does a thing.", "Worth it because reasons.", "Takes longer.")
+    out = capsys.readouterr().out
+    assert "Does a thing. Worth it because reasons." in out
+    assert "Cost: Takes longer." in out
+
+
+def test_explain_brief_shows_only_the_one_line_description(capsys, monkeypatch):
+    monkeypatch.setattr(cli, "_COLOUR", False)
+    monkeypatch.setattr(cli, "_DETAIL", "brief")
+    cli.explain("Does a thing.", "Worth it because reasons.", "Takes longer.")
+    out = capsys.readouterr().out
+    assert "Does a thing." in out
+    assert "Worth it because reasons." not in out
+    assert "Cost:" not in out
