@@ -18,6 +18,7 @@ from in_the_dark import guidance
 from in_the_dark import notes
 from in_the_dark import ports
 from in_the_dark import report
+from in_the_dark import report_html
 from in_the_dark import results
 from in_the_dark import scan
 from in_the_dark import script_facts
@@ -1589,6 +1590,24 @@ def export_report(saved, notebook):
     return path
 
 
+def export_html_report(saved, notebook):
+    """Write the interactive HTML report for a scan and say where it went."""
+
+    try:
+        path = report_html.write_html_report(saved, notebook)
+    except (OSError, ValueError) as error:
+        cli.warning(f"Could not write the HTML report: {error}")
+        return None
+
+    cli.success("Interactive HTML report saved to:")
+    cli.line(str(path.resolve()), indent=4)
+    cli.info(
+        "Open it in any browser - the opening read is at the top, with "
+        "ATT&CK links, and the sections collapse. No internet needed."
+    )
+    return path
+
+
 def _pick(title, options, default=1):
     """
     Show a numbered menu of (label, detail) pairs and return the chosen
@@ -1835,8 +1854,9 @@ def work_on_scan(saved):
             ("2", "Add a finding"),
             ("3", "Delete a note"),
             ("4", "Show the scan again"),
-            ("5", "Export a report"),
-            ("6", "Explore a web service (gobuster)"),
+            ("5", "Export a Markdown report"),
+            ("6", "Export an interactive HTML report"),
+            ("7", "Explore a web service (gobuster)"),
             ("b", "Back"),
         ])
 
@@ -1856,9 +1876,12 @@ def work_on_scan(saved):
             export_report(saved, notebook)
             continue
         elif choice == "6":
+            export_html_report(saved, notebook)
+            continue
+        elif choice == "7":
             notebook = explore_web(saved, notebook)
         else:
-            cli.warning("Invalid choice. Enter 1 to 6, or b.")
+            cli.warning("Invalid choice. Enter 1 to 7, or b.")
             continue
 
         display_notes(notebook)
@@ -2087,6 +2110,10 @@ def build_arg_parser():
         "--report", action="store_true",
         help="Write a Markdown report straight after the scan.",
     )
+    parser.add_argument(
+        "--html", action="store_true",
+        help="Write an interactive HTML report straight after the scan.",
+    )
 
     return parser
 
@@ -2198,12 +2225,16 @@ def run_noninteractive(args):
     finally:
         _cleanup_xml_output_path(xml_output_path)
 
-    if args.report and saved_path is not None:
+    if (args.report or args.html) and saved_path is not None:
         try:
             notebook = notes.load_notes(saved_path)
         except storage.RecordError:
             notebook = notes.NoteBook()
-        export_report(storage.load_scan_record(saved_path), notebook)
+        saved = storage.load_scan_record(saved_path)
+        if args.report:
+            export_report(saved, notebook)
+        if args.html:
+            export_html_report(saved, notebook)
 
     return 0 if scan_result is not None else 1
 

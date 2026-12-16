@@ -39,7 +39,7 @@ It's built for people who are learning, but it stays honest enough for people wh
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/start-menu.png" alt="The start menu" width="520">
 </p>
 
-**2. It scans, then tells you what actually matters.** Things Nmap's scripts *confirmed* come first (here: an exposed `.git` folder and hidden paths in `robots.txt`), followed by what to check and which tools to use. Notice it's honest — a version is a *lead to verify*, never a "you're vulnerable".
+**2. It scans, then opens with a plan.** Before the per-port detail, it gives you an **opening read** — one analyst's-eye summary of the whole host and a *ranked* list of where to start, quick wins first, slow brute-force last. Each move is tagged with its [MITRE ATT&CK](https://attack.mitre.org/) technique, so the advice speaks the same language as the frameworks defenders and red teams already use. Then the detail: things Nmap's scripts *confirmed* come first (here: an exposed `.git` folder and hidden paths in `robots.txt`), followed by what to check and which tools to use. Notice it's honest — a version is a *lead to verify*, never a "you're vulnerable".
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="Guided analysis: confirmed findings and what to do next" width="820">
@@ -51,7 +51,7 @@ It's built for people who are learning, but it stays honest enough for people wh
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan" width="820">
 </p>
 
-**4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up.
+**4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up — or an interactive, single-file **HTML report** you can open in any browser or hand to someone else. The opening read is its centrepiece, with clickable ATT&CK links and collapsible sections; it's fully self-contained, so it needs no internet and phones nowhere.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/report.png" alt="The exported Markdown report" width="620">
@@ -123,15 +123,17 @@ Only scan machines you're allowed to test.
 ```bash
 in-the-dark 10.10.10.5                       # default scan, no prompts
 in-the-dark 10.10.10.5 -t syn -O --sudo      # SYN + OS detection, Nmap via sudo
-in-the-dark scanme.nmap.org -p common --report   # fast scan, write a report
+in-the-dark scanme.nmap.org -p common --report   # fast scan, write a Markdown report
+in-the-dark 10.10.10.5 --html                    # scan, then an interactive HTML report
 in-the-dark 10.10.10.5 -p 80,443,8080 --dry-run  # just show the command
 ```
 
-The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>`, `-t connect|syn`, `-O`, `-U`, `-Pn`, `-T 0..5`, `--no-service-detection`, `--no-default-scripts`, `--sudo`, `--report`, `--dry-run`). Run `in-the-dark --help` for the full list. Exit codes are script-friendly: `0` success, `1` the scan produced nothing, `2` bad input.
+The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>`, `-t connect|syn`, `-O`, `-U`, `-Pn`, `-T 0..5`, `--no-service-detection`, `--no-default-scripts`, `--sudo`, `--report`, `--html`, `--dry-run`). Run `in-the-dark --help` for the full list. Exit codes are script-friendly: `0` success, `1` the scan produced nothing, `2` bad input.
 
 ## What it covers
 
 - **Guided Nmap scan.** Target (IPv4, IPv6 or hostname), then plain questions: scan technique, host discovery, port scope, service detection, default scripts (`-sC`), OS detection, timing, and whether to also scan UDP. You review the exact command and approve it; results are saved as JSON.
+- **An opening read.** A whole-host reasoning engine that weighs every open port together and gives you a ranked plan of where to start — quick wins first (anonymous FTP, an exposed `.git`, a null SMB session), then the high-value surfaces (the web, a domain controller, databases), then credential reuse and slower leads. Every move carries its [MITRE ATT&CK](https://attack.mitre.org/) technique IDs. It's deterministic: the same scan always gives the same read, and it reasons only from what Nmap actually saw.
 - **Confirmed findings from Nmap's scripts** — anonymous FTP, SMB signing not required, a redirect to a virtual host (with the `/etc/hosts` line to add), paths hidden in `robots.txt`, an exposed `.git`, and more.
 - **Service playbooks** for the web, FTP, SSH, DNS, SMB, the Active Directory stack (Kerberos, LDAP, WinRM, RDP, MSRPC), databases (MySQL, MSSQL, PostgreSQL), mail (SMTP, POP3, IMAP), and Telnet, VNC, NFS, finger and SNMP. Each reacts to what Nmap found and names the exact tool to use — `wpscan` for WordPress, `smbmap`/`netexec` for SMB, `kerbrute` for Active Directory, `ssh-audit`, `dnsrecon`, and so on. Anything else gets sensible general advice.
 - **Named known-issue leads** — recognises famous product-and-version combinations (vsftpd 2.3.4, Drupalgeddon2, Samba usermap, Rejetto HFS, Webmin, and more) and names them with their CVE as leads to verify, never as confirmed vulnerabilities.
@@ -140,6 +142,7 @@ The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>
 - **Notes and findings** with severities (info to critical), listed most severe first.
 - **Guided web content discovery** with `gobuster`, results explained by status code.
 - **Markdown reports** you can paste straight into a write-up - and they carry the full "where to look next" guidance and named leads, not just the raw ports, so the report is as useful as the live session.
+- **Interactive HTML reports** — one self-contained file (no internet, no external anything) built around the opening read, with clickable ATT&CK links, tier filtering and collapsible sections. Open it in a browser or hand it to someone else.
 
 ## Learn the tools behind the advice
 
@@ -177,7 +180,7 @@ This tool runs other programs and handles data from the hosts it scans, so a few
 - **Default scripts are a fixed flag.** `-sC` runs only Nmap's own built-in scripts; there's no way to name one. A hostname taken from script output (for an `/etc/hosts` suggestion) must pass validation first, so a hostile server can't slip shell syntax into a command you might copy.
 - **The web step follows the same rules.** No shell, no free-text `gobuster` flags; the target is re-validated from the saved scan, a custom wordlist must be a real file passed as an absolute path, and output is parsed defensively, capped and cleaned.
 - **Saved results are untrusted when read back.** A results file could be edited between runs, so the loader only lists files matching the generated name pattern, opens them without following symlinks, caps the size, checks the schema version, type-checks every field, and cleans control characters. A file that fails is skipped with a reason, never loaded.
-- **Reports can't be hijacked by what they quote.** Banners and notes are escaped before they go into Markdown, so a hostile banner can't inject HTML, links, or break the findings table.
+- **Reports can't be hijacked by what they quote.** Banners and notes are escaped before they go into a report — through `html.escape()` for the HTML report, Markdown-escaping for the Markdown one — so a hostile banner can't inject script, markup, links, or break the findings table. The HTML report's only links are to `attack.mitre.org`, built from fixed technique IDs, never from scanned data.
 - **Saved results** get generated file names (never built from the target, so no path traversal), are never overwritten, and are readable only by you (`0600`).
 
 ## Results files

@@ -285,7 +285,8 @@ def test_declining_to_save_keeps_notes_unchanged(tmp_path, monkeypatch, wordlist
 def test_web_option_in_the_notes_menu(tmp_path, monkeypatch, wordlist):
     saved = make_saved(tmp_path)
     fake_run(monkeypatch)
-    feed_input(monkeypatch, ["6", "3", "", "", "", "y", "", "b"])
+    # "7" is now the "Explore a web service" option (HTML export took 6).
+    feed_input(monkeypatch, ["7", "3", "", "", "", "y", "", "b"])
 
     main.work_on_scan(saved)
 
