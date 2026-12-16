@@ -36,19 +36,19 @@ It's built for people who are learning, but it stays honest enough for people wh
 **1. Start it and pick a target.** You answer plain questions — no flags to memorise — and always see the exact Nmap command before it runs.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/start-menu.png" alt="The start menu" width="520">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/start-menu.png" alt="The start menu" width="640">
 </p>
 
 **2. It scans, then opens with a plan.** Before the per-port detail, it gives you an **opening read** — one analyst's-eye summary of the whole host and a *ranked* list of where to start, quick wins first, slow brute-force last. Each move is tagged with its [MITRE ATT&CK](https://attack.mitre.org/) technique, so the advice speaks the same language as the frameworks defenders and red teams already use. Then the detail: things Nmap's scripts *confirmed* come first (here: an exposed `.git` folder and hidden paths in `robots.txt`), followed by what to check and which tools to use. Notice it's honest — a version is a *lead to verify*, never a "you're vulnerable".
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="Guided analysis: confirmed findings and what to do next" width="820">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="The opening read: a ranked, ATT&CK-tagged plan of where to start, above the scan results and confirmed facts" width="820">
 </p>
 
 **3. Dig deeper where it counts.** Found a web service? It runs a guided `gobuster` scan and explains every path it finds. Spotted a product and version? It can run `searchsploit` against your **local, offline** Exploit-DB copy and list the candidate exploits — honestly flagged as leads to verify, never as proof.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan" width="820">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan, each path explained by its status code" width="820">
 </p>
 
 **4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up — or an interactive, single-file **HTML report** you can open in any browser or hand to someone else. The opening read is its centrepiece, with clickable ATT&CK links and collapsible sections; it's fully self-contained, so it needs no internet and phones nowhere.
