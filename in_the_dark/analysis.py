@@ -120,6 +120,17 @@ def _port_script(port, script_id):
     return None
 
 
+def _os_says(host, keywords):
+    """Whether Nmap's best OS guess (confident) mentions any keyword."""
+    if not host.os_matches:
+        return False
+    best = host.os_matches[0]
+    if best.accuracy is None or best.accuracy < 90:
+        return False
+    name = (best.name or "").lower()
+    return any(word in name for word in keywords)
+
+
 def _headline(host, open_ports):
     """A single honest sentence naming what the host looks like."""
 
@@ -129,7 +140,22 @@ def _headline(host, open_ports):
     if guidance.domain_controller_note(open_ports) is not None:
         return "This looks like a Windows Active Directory domain controller."
 
-    if services & _WINDOWS_HINTS or "microsoft" in products or "iis" in products:
+    # SMB ports (139/445) are a weak Windows signal: Samba serves them on
+    # Linux too. So only call it Windows on a strong signal (IIS, RDP,
+    # WinRM, a Microsoft product string, or Nmap's own OS guess), and
+    # never when Samba is present or Nmap says the OS is Unix-like -
+    # otherwise the headline could claim "Windows" and then append a
+    # "Linux" OS guess in the same breath.
+    unixlike = _os_says(host, ("linux", "unix", "bsd")) or "samba" in products
+    strong_windows = (
+        "iis" in products
+        or "microsoft" in products
+        or bool(services & {"ms-wbt-server", "wsman", "msrpc"})
+        or _os_says(host, ("windows",))
+    )
+    weak_smb = bool(services & _WINDOWS_HINTS)
+
+    if (strong_windows or weak_smb) and not unixlike:
         base = "This looks like a Windows host."
     elif services & _WEB_SERVICES and services & {"smtp", "submission", "pop3", "imap", "imaps", "pop3s"}:
         base = "This looks like a Linux server running web and mail."

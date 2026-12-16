@@ -138,3 +138,31 @@ def test_a_plain_host_still_gets_a_read():
     read = analysis.opening_read("10.10.10.5", _result([_port(9999, "abyss")]))
     assert read is not None
     assert read.moves  # never empty
+
+
+# ---------------------------------------------------------------------------
+# Headline: Windows vs Linux (the SMB/Samba trap)
+# ---------------------------------------------------------------------------
+
+def test_samba_on_linux_is_not_called_a_windows_host():
+    # 139/445 open, but the product is Samba and Nmap's OS guess is Linux.
+    # The headline must not say "Windows" (and then contradict itself with
+    # a Linux OS guess).
+    ports = [
+        _port(80, "http", "Apache httpd", "2.4.49"),
+        _port(139, "netbios-ssn", "Samba smbd", "4.6"),
+        _port(445, "microsoft-ds", "Samba smbd", "4.6"),
+        _port(3306, "mysql", "MySQL", "5.7.33"),
+    ]
+    read = analysis.opening_read(
+        "10.10.10.5",
+        _result(ports, os_matches=(results.OsMatch("Linux 4.15 - 5.8", 96),)),
+    )
+    assert "windows" not in read.headline.lower()
+
+
+def test_a_real_windows_signal_still_reads_as_windows():
+    # RDP (ms-wbt-server) with no Unix-like signal is genuinely Windows.
+    ports = [_port(445, "microsoft-ds"), _port(3389, "ms-wbt-server")]
+    read = analysis.opening_read("10.10.10.5", _result(ports))
+    assert "windows" in read.headline.lower()
