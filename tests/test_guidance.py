@@ -502,6 +502,15 @@ def test_rdp_playbook_points_at_the_sc_ntlm_fact():
     assert "rdp-ntlm-info" in " ".join(advice.notes)
 
 
+def test_rdp_mentions_nla_and_bluekeep_as_a_lead():
+    advice = guidance.guidance_for(TARGET, _port(service="ms-wbt-server", port=3389, method="probed"))
+    joined = " ".join(advice.checks)
+    assert "NLA" in joined
+    assert "CVE-2019-0708" in joined
+    # BlueKeep is a lead to verify, never asserted.
+    assert "verify" in joined.lower() and "assume" in joined.lower()
+
+
 def test_msrpc_null_session_playbook():
     advice = guidance.guidance_for(TARGET, _port(service="msrpc", port=135, method="probed"))
     assert "MSRPC" in advice.what
@@ -597,6 +606,12 @@ def test_smtp_playbook_is_about_username_enumeration():
     assert "VRFY" in " ".join(advice.checks + tuple(c.purpose for c in advice.commands))
 
 
+def test_smtp_also_tests_for_an_open_relay():
+    advice = _advice("smtp", 25)
+    assert "open relay" in " ".join(advice.checks).lower()
+    assert any("smtp-open-relay" in c.command for c in advice.commands)
+
+
 def test_pop3_and_imap_share_a_playbook_but_name_themselves():
     pop = _advice("pop3", 110)
     imap = _advice("imap", 143)
@@ -644,6 +659,12 @@ def test_snmp_playbook_mentions_community_strings():
     assert "SNMP" in advice.what
     assert "public" in " ".join(advice.checks)
     assert any("snmpwalk" in c.command for c in advice.commands)
+
+
+def test_snmp_suggests_a_community_brute_and_formatted_enum():
+    advice = _advice("snmp", 161, protocol="udp")
+    tools = [c.tool for c in advice.commands]
+    assert "onesixtyone" in tools and "snmp-check" in tools
 
 
 def test_database_version_still_only_a_lead():
