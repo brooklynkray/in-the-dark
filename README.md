@@ -114,6 +114,21 @@ python3 -m in_the_dark
 
 Only scan machines you're allowed to test.
 
+## Two ways to run it
+
+**Guided (default).** Run `in-the-dark` with no arguments and it walks you through every choice, explaining each one, shows you the exact command, and asks before it runs. Best for learning, and for when you want to think about each option.
+
+**Expert (scriptable).** Give it a target and it runs straight away — no questions — so it fits in a script, a loop over a host list, or a quick one-liner. It still prints the exact Nmap command before running; expert mode skips the confirmation, never the transparency.
+
+```bash
+in-the-dark 10.10.10.5                       # default scan, no prompts
+in-the-dark 10.10.10.5 -t syn -O --sudo      # SYN + OS detection, Nmap via sudo
+in-the-dark scanme.nmap.org -p common --report   # fast scan, write a report
+in-the-dark 10.10.10.5 -p 80,443,8080 --dry-run  # just show the command
+```
+
+The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>`, `-t connect|syn`, `-O`, `-U`, `-Pn`, `-T 0..5`, `--no-service-detection`, `--no-default-scripts`, `--sudo`, `--report`, `--dry-run`). Run `in-the-dark --help` for the full list. Exit codes are script-friendly: `0` success, `1` the scan produced nothing, `2` bad input.
+
 ## What it covers
 
 - **Guided Nmap scan.** Target (IPv4, IPv6 or hostname), then plain questions: scan technique, host discovery, port scope, service detection, default scripts (`-sC`), OS detection, timing, and whether to also scan UDP. You review the exact command and approve it; results are saved as JSON.
@@ -125,6 +140,19 @@ Only scan machines you're allowed to test.
 - **Notes and findings** with severities (info to critical), listed most severe first.
 - **Guided web content discovery** with `gobuster`, results explained by status code.
 - **Markdown reports** you can paste straight into a write-up - and they carry the full "where to look next" guidance and named leads, not just the raw ports, so the report is as useful as the live session.
+
+## Learn the tools behind the advice
+
+In the Dark names every tool it suggests, so you can go and read its real documentation — the point is to teach, not to hide the tools. Good official references to keep open while you work:
+
+- **Nmap reference guide** (every flag, explained): <https://nmap.org/book/man.html>
+- **Nmap: Network Scanning** — the complete book, free online: <https://nmap.org/book/>
+- **Nmap NSE scripts** (what `-sC` actually runs): <https://nmap.org/nsedoc/>
+- **gobuster** (the guided web step): <https://github.com/OJ/gobuster>
+
+When the guidance points you at a tool it doesn't ship with — `wpscan`, `smbmap`, `netexec`, `kerbrute`, `ssh-audit`, `dnsrecon` and the rest — look up that project's own docs; In the Dark tells you the command to start from, and the tool's manual tells you the rest.
+
+> New to this? Practise only on targets built for it — [TryHackMe](https://tryhackme.com), [Hack The Box](https://www.hackthebox.com) and Nmap's own `scanme.nmap.org` are made to be scanned. Everywhere else, get permission first.
 
 ## Roadmap
 
