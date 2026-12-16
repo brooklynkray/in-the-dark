@@ -9,6 +9,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from in_the_dark import analysis
 from in_the_dark import cli
 from in_the_dark import environment
 from in_the_dark import executor
@@ -911,7 +912,47 @@ def display_scan_results(scan_result, scan_config=None):
     guidance_target = addresses[0] if addresses else (
         host.hostnames[0] if host.hostnames else "<target>"
     )
+
+    # The opening read comes first: the whole-host "where to start and
+    # why", before the detailed port-by-port guidance beneath it.
+    display_opening_read(guidance_target, scan_result)
+
     display_guidance(guidance_target, host.ports, host)
+
+
+# Each tier picks the status marker that colours its header line, so a
+# confirmed quick win reads as green [+] and an unverified version lead
+# as amber [!] - the colour carries the "how sure is this" at a glance.
+_TIER_PRINTER = {
+    analysis.Tier.QUICK_WIN: cli.success,
+    analysis.Tier.LEAD: cli.warning,
+}
+
+
+def display_opening_read(target, scan_result):
+    """
+    Show the opening read: a one-line take on the host, then the ranked,
+    reasoned moves. This is the tool's whole-host synthesis - what to do
+    first and why - as opposed to the per-port guidance that follows.
+    """
+
+    read = analysis.opening_read(target, scan_result)
+    if read is None:
+        return
+
+    cli.section("Opening read")
+    cli.line(read.headline)
+    print()
+
+    for number, move in enumerate(read.moves, 1):
+        ports = f"  ({', '.join(move.ports)})" if move.ports else ""
+        header = f"{number}. [{move.tier.label}] {move.title}{ports}"
+        printer = _TIER_PRINTER.get(move.tier, cli.info)
+        printer(header)
+        cli.line(move.why, indent=4)
+        if move.follow_up:
+            cli.line(f"Next: {move.follow_up}", indent=4)
+        print()
 
 
 def _tool_installed(name):
