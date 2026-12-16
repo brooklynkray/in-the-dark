@@ -24,6 +24,9 @@ from in_the_dark import known_issues
     ("Apache httpd", "2.4.49", "CVE-2021-41773"),
     ("Apache httpd", "2.4.50", "CVE-2021-41773"),
     ("UnrealIRCd", "3.2.8.1", "CVE-2010-2075"),
+    ("Drupal", "7.54", "CVE-2018-7600"),
+    ("MiniServ httpd", "1.910", "CVE-2019-15107"),
+    ("Microsoft IIS httpd", "6.0", "CVE-2017-7269"),
 ])
 def test_famous_versions_get_a_named_lead(product, version, needle):
     lead = known_issues.lead_for(product, version)
@@ -42,9 +45,20 @@ def test_famous_versions_get_a_named_lead(product, version, needle):
     ("OpenSSH", "9.9"),        # modern
     ("Apache httpd", "2.4.52"),  # patched
     ("Samba smbd", "4.6.4"),   # just past the range
+    ("Drupal", "7.58"),        # the Drupalgeddon2 fix
+    ("MiniServ httpd", "1.930"),  # patched Webmin
+    ("Microsoft IIS httpd", "10.0"),  # modern IIS
 ])
 def test_near_miss_versions_stay_quiet(product, version):
     assert known_issues.lead_for(product, version) is None
+
+
+def test_a_cms_version_matches_from_the_generator_string():
+    # Nmap reports the server as Apache, but http-generator names the CMS.
+    lead = known_issues.lead_for("Apache httpd", None, generator="Drupal 7.54")
+    assert lead is not None and "CVE-2018-7600" in lead
+    # The patched CMS version via the generator stays quiet.
+    assert known_issues.lead_for("Apache httpd", None, generator="Drupal 7.58") is None
 
 
 def test_fuzzy_or_missing_versions_never_match():
