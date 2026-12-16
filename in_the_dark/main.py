@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import dataclasses
 import os
 import tempfile
@@ -1941,16 +1942,255 @@ def main():
     offer_notes_after_scan(saved_path)
 
 
+_PORT_SCOPE_WORDS = {
+    "common": scan.PortScope.COMMON,
+    "top1000": scan.PortScope.TOP_1000,
+    "top-1000": scan.PortScope.TOP_1000,
+    "1000": scan.PortScope.TOP_1000,
+    "all": scan.PortScope.ALL_TCP,
+}
+
+
+def build_arg_parser():
+    """
+    The command-line interface for non-interactive ("expert") use.
+
+    Giving a target on the command line runs a scan straight away with
+    no questions - for scripting, lab loops and anyone who already knows
+    what they want. Run with no target and In the Dark starts its guided,
+    interactive flow instead.
+
+    The flags mirror the guided questions one-for-one and default to the
+    same values, so the two modes describe the same scans. Even in expert
+    mode the exact Nmap command is always printed before it runs - expert
+    mode skips the confirmation, never the transparency.
+    """
+
+    parser = argparse.ArgumentParser(
+        prog="in-the-dark",
+        description=(
+            "Guided security reconnaissance and enumeration. With no "
+            "target, starts the interactive guided flow. With a target, "
+            "runs that scan non-interactively (expert mode)."
+        ),
+        epilog=(
+            "Examples:\n"
+            "  in-the-dark                      # interactive guided mode\n"
+            "  in-the-dark 10.10.10.5           # default scan, no questions\n"
+            "  in-the-dark scanme.nmap.org -p common --report\n"
+            "  in-the-dark 10.10.10.5 -t syn -O --sudo\n"
+            "  in-the-dark 10.10.10.5 -p 80,443,8080 --dry-run\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+
+    parser.add_argument(
+        "--version", action="version", version=f"In the Dark v{__version__}"
+    )
+    parser.add_argument(
+        "target", nargs="?",
+        help="IP address or hostname to scan. Omit for interactive mode.",
+    )
+
+    parser.add_argument(
+        "-t", "--technique", choices=("connect", "syn"), default="connect",
+        help="TCP scan technique (default: connect). syn needs root/--sudo.",
+    )
+    parser.add_argument(
+        "-p", "--ports", default="top1000", metavar="SCOPE|SPEC",
+        help=(
+            "Port scope: common, top1000, all, or an explicit spec like "
+            "80,443 or 1-1024 (default: top1000)."
+        ),
+    )
+    parser.add_argument(
+        "--no-service-detection", dest="service_detection",
+        action="store_false",
+        help="Turn off service/version detection (-sV), which is on by default.",
+    )
+    parser.add_argument(
+        "--no-default-scripts", dest="default_scripts", action="store_false",
+        help="Turn off Nmap's default scripts (-sC), which are on by default.",
+    )
+    parser.add_argument(
+        "-O", "--os-detection", dest="os_detection", action="store_true",
+        help="Enable OS detection (-O). Needs root/--sudo.",
+    )
+    parser.add_argument(
+        "-U", "--udp", dest="udp_scan", action="store_true",
+        help="Also scan UDP ports (-sU). Needs root/--sudo; slow.",
+    )
+    parser.add_argument(
+        "-Pn", "--skip-host-discovery", dest="skip_host_discovery",
+        action="store_true",
+        help="Skip host discovery (-Pn): treat the target as up.",
+    )
+    parser.add_argument(
+        "-T", "--timing", type=int, choices=range(0, 6), default=3,
+        metavar="0-5",
+        help="Nmap timing template 0 (slowest) to 5 (fastest) (default: 3).",
+    )
+    parser.add_argument(
+        "--sudo", action="store_true",
+        help="Run Nmap itself with sudo (for syn/OS/UDP). Only Nmap is elevated.",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true",
+        help="Print the exact command that would run, then stop.",
+    )
+    parser.add_argument(
+        "--report", action="store_true",
+        help="Write a Markdown report straight after the scan.",
+    )
+
+    return parser
+
+
+def scan_config_from_args(args):
+    """
+    Build a scan.ScanConfig from parsed command-line args. Pure and
+    deterministic, so it is easy to test on its own. Raises ValueError
+    with a plain message when a flag value is invalid (e.g. a malformed
+    --ports spec), for the caller to report and exit on.
+    """
+
+    scope_word = args.ports.strip().lower()
+    port_scope = _PORT_SCOPE_WORDS.get(scope_word)
+    custom_ports = None
+    if port_scope is None:
+        # Not a scope word, so treat it as an explicit port specification.
+        custom_ports = ports.parse_custom_ports(args.ports)
+        if custom_ports is None:
+            raise ValueError(
+                f"Invalid --ports value: {args.ports!r}. Use common, "
+                "top1000, all, or a spec like 80,443 or 1-1024."
+            )
+        port_scope = scan.PortScope.CUSTOM
+
+    technique = (
+        scan.Technique.SYN if args.technique == "syn"
+        else scan.Technique.CONNECT
+    )
+
+    return scan.ScanConfig(
+        technique=technique,
+        skip_host_discovery=args.skip_host_discovery,
+        port_scope=port_scope,
+        custom_ports=custom_ports,
+        service_detection=args.service_detection,
+        default_scripts=args.default_scripts,
+        os_detection=args.os_detection,
+        timing=scan.Timing[f"T{args.timing}"],
+        udp_scan=args.udp_scan,
+    )
+
+
+def run_noninteractive(args):
+    """
+    Run one scan from command-line args, no questions asked, and return
+    a process exit code (0 success, 1 scan produced nothing, 2 bad
+    input). The exact command is always printed before it runs. Reuses
+    the same build/run/save/report machinery as the guided flow, so
+    results are saved and displayed identically.
+    """
+
+    target_info = target.create_target(args.target)
+    if target_info is None:
+        cli.error(f"Invalid target: {args.target}")
+        cli.info("Give a valid IPv4 address, IPv6 address, or hostname.")
+        return 2
+    target_info = target.enrich_target(target_info)
+
+    try:
+        base_config = scan_config_from_args(args)
+    except ValueError as error:
+        cli.error(str(error))
+        return 2
+
+    xml_output_path = _create_xml_output_path()
+    scan_result = None
+    saved_path = None
+    try:
+        scan_config = dataclasses.replace(
+            base_config,
+            xml_output_path=xml_output_path,
+            run_with_sudo=args.sudo,
+        )
+
+        argv = scan.build_argv(target_info, scan_config)
+        cli.section("Scan")
+        cli.field("Target", target_info.value, width=10)
+        cli.field("Scan", _scan_summary_sentence(scan_config), width=10)
+        print()
+        print("Command:")
+        cli.line(" ".join(argv), indent=2)
+
+        needed = _privilege_requiring_capabilities(scan_config)
+        if needed and not args.sudo and not _session_is_elevated():
+            print()
+            cli.warning(
+                "This session is not elevated and --sudo was not given, but "
+                f"the scan needs root for {' and '.join(needed)}. Nmap will "
+                "likely refuse and exit with a privilege error. Re-run with "
+                "--sudo, or as root."
+            )
+
+        if args.dry_run:
+            print()
+            cli.info("Dry run: the command above was not executed.")
+            return 0
+
+        # Same as the guided flow: prime sudo before a sudo scan, so the
+        # `sudo -n` in the command finds a valid credential. At a terminal
+        # this prompts for the password; with no terminal (a script) sudo
+        # fails fast rather than hanging.
+        if scan_config.run_with_sudo and not authenticate_for_scan():
+            return 2
+
+        print()
+        scan_result = run_and_display_scan(target_info, scan_config)
+        saved_path = save_scan_result(target_info, scan_config, scan_result)
+    finally:
+        _cleanup_xml_output_path(xml_output_path)
+
+    if args.report and saved_path is not None:
+        try:
+            notebook = notes.load_notes(saved_path)
+        except storage.RecordError:
+            notebook = notes.NoteBook()
+        export_report(storage.load_scan_record(saved_path), notebook)
+
+    return 0 if scan_result is not None else 1
+
+
+def _session_is_elevated():
+    """Best-effort check of whether this session is already root."""
+    try:
+        env = environment.get_environment()
+    except FileNotFoundError:
+        return False
+    return bool(env is not None and env.elevated)
+
+
 def run():
     """Entry point for the `in-the-dark` command.
 
-    Handles Ctrl+C gracefully instead of showing a Python traceback.
+    Parses command-line arguments: with a target it runs one scan
+    non-interactively and exits with a status code; with no target it
+    starts the interactive guided flow. Ctrl+C is handled gracefully
+    rather than showing a Python traceback.
     """
+
+    args = build_arg_parser().parse_args()
     try:
-        main()
+        if args.target is None:
+            main()
+            return
+        raise SystemExit(run_noninteractive(args))
     except KeyboardInterrupt:
         print()
         cli.info("Exiting In the Dark.")
+        raise SystemExit(130)
 
 
 if __name__ == "__main__":
