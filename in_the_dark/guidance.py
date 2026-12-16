@@ -461,6 +461,11 @@ def _ftp_guidance(target: str, port: PortResult) -> Guidance:
     if lead:
         notes.append(lead)
 
+    # ftp(1) takes the port as a second argument; curl and wget need it in
+    # the URL. Default FTP port is 21, so only add it when it differs.
+    ftp_cmd = f"ftp {target}" if port.port == 21 else f"ftp {target} {port.port}"
+    authority = target if port.port == 21 else f"{target}:{port.port}"
+
     return Guidance(
         what="File Transfer Protocol.",
         why=(
@@ -471,15 +476,29 @@ def _ftp_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Try an anonymous login (user 'anonymous', any password) and list "
             "what is there.",
-            "Download anything readable and check it for credentials or clues.",
-            "Test whether you can upload - a writable FTP root is sometimes a "
-            "way onto the box.",
+            "If anonymous works, mirror the whole thing and read it offline - "
+            "look for configs, backups, source and files with passwords in "
+            "them.",
+            "Test whether you can upload a file; a writable FTP directory that "
+            "the web server also serves is a path to a web shell.",
+            "If it wants real credentials, come back once you have found some "
+            "elsewhere and reuse them here.",
         ),
         commands=(
             SuggestedCommand(
-                f"ftp {target}",
+                ftp_cmd,
                 "connect, then log in as 'anonymous' to test anonymous access",
                 "ftp",
+            ),
+            SuggestedCommand(
+                f"curl ftp://{authority}/ --user anonymous:anonymous",
+                "list the root anonymously, without an interactive session",
+                "curl",
+            ),
+            SuggestedCommand(
+                f"wget -m --no-passive ftp://anonymous:anonymous@{authority}/",
+                "mirror everything anonymous FTP exposes, to read offline",
+                "wget",
             ),
         ),
         notes=tuple(notes),
@@ -616,8 +635,10 @@ def _ssh_guidance(target: str, port: PortResult) -> Guidance:
         checks=(
             "Record the version string and host key - useful for spotting a "
             "reused key or a known-vulnerable build.",
+            "Audit the algorithms and configuration with ssh-audit; it also "
+            "flags a build with known issues.",
             "Note which authentication methods it offers (password versus "
-            "key-only).",
+            "key-only); 'ssh -v' shows them as it connects.",
             "Come back to it with any usernames or credentials you find on "
             "other services rather than brute-forcing it first.",
         ),
@@ -626,6 +647,18 @@ def _ssh_guidance(target: str, port: PortResult) -> Guidance:
                 f"nc {target} {port.port}",
                 "grab the SSH banner and version",
                 "nc",
+            ),
+            SuggestedCommand(
+                f"ssh-audit {target}" if port.port == 22
+                else f"ssh-audit -p {port.port} {target}",
+                "audit the algorithms and flag a known-vulnerable build",
+                "ssh-audit",
+            ),
+            SuggestedCommand(
+                f"ssh-keyscan {target}" if port.port == 22
+                else f"ssh-keyscan -p {port.port} {target}",
+                "fetch the host keys, to spot a key reused across boxes",
+                "ssh-keyscan",
             ),
         ),
         notes=tuple(notes),

@@ -217,6 +217,21 @@ def test_ftp_suggests_an_anonymous_login_check():
     assert any(command.tool == "ftp" for command in advice.commands)
 
 
+def test_ftp_offers_to_mirror_anonymously():
+    advice = guidance.guidance_for(TARGET, _port(service="ftp", port=21))
+    commands = " ".join(command.command for command in advice.commands)
+    assert "curl ftp://" in commands
+    assert "wget -m" in commands
+    assert "anonymous:anonymous" in commands
+
+
+def test_ftp_on_a_nonstandard_port_puts_the_port_in_the_commands():
+    advice = guidance.guidance_for(TARGET, _port(service="ftp", port=2121))
+    commands = " ".join(command.command for command in advice.commands)
+    assert "ftp://" + TARGET + ":2121" in commands
+    assert f"ftp {TARGET} 2121" in commands
+
+
 def test_smb_service_names_all_route_to_smb_guidance():
     for name in ("microsoft-ds", "netbios-ssn", "smb"):
         advice = guidance.guidance_for(TARGET, _port(service=name, port=445))
@@ -253,6 +268,19 @@ def test_ssh_advises_against_brute_forcing_first():
     advice = guidance.guidance_for(TARGET, _port(service="ssh", port=22))
     joined = " ".join(advice.checks).lower()
     assert "brute" in joined  # the point is to say: don't, not yet
+
+
+def test_ssh_suggests_auditing_the_server():
+    advice = guidance.guidance_for(TARGET, _port(service="ssh", port=22))
+    tools = [command.tool for command in advice.commands]
+    assert "ssh-audit" in tools and "ssh-keyscan" in tools
+
+
+def test_ssh_on_a_nonstandard_port_passes_the_port_to_the_tools():
+    advice = guidance.guidance_for(TARGET, _port(service="ssh", port=2222))
+    commands = " ".join(command.command for command in advice.commands)
+    assert "ssh-audit -p 2222" in commands
+    assert "ssh-keyscan -p 2222" in commands
 
 
 def test_dns_is_matched_on_nmaps_service_name_domain():
