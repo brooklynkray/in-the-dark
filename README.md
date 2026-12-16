@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="In the Dark - guided security reconnaissance and enumeration">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/banner.png" alt="In the Dark - guided security reconnaissance and enumeration">
 </p>
 
 <p align="center">
@@ -35,25 +35,25 @@ It's built for people who are learning, but it stays honest enough for people wh
 **1. Start it and pick a target.** You answer plain questions — no flags to memorise — and always see the exact Nmap command before it runs.
 
 <p align="center">
-  <img src="docs/images/start-menu.png" alt="The start menu" width="520">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/start-menu.png" alt="The start menu" width="520">
 </p>
 
 **2. It scans, then tells you what actually matters.** Things Nmap's scripts *confirmed* come first (here: an exposed `.git` folder and hidden paths in `robots.txt`), followed by what to check and which tools to use. Notice it's honest — a version is a *lead to verify*, never a "you're vulnerable".
 
 <p align="center">
-  <img src="docs/images/guided-analysis.png" alt="Guided analysis: confirmed findings and what to do next" width="820">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="Guided analysis: confirmed findings and what to do next" width="820">
 </p>
 
 **3. Dig deeper where it counts.** Found a web service? It runs a guided `gobuster` scan and explains every path it finds.
 
 <p align="center">
-  <img src="docs/images/web-scan.png" alt="Guided gobuster web scan" width="820">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan" width="820">
 </p>
 
 **4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up.
 
 <p align="center">
-  <img src="docs/images/report.png" alt="The exported Markdown report" width="620">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/report.png" alt="The exported Markdown report" width="620">
 </p>
 
 ## Why it's different
