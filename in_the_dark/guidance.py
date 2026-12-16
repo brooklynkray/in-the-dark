@@ -47,6 +47,7 @@ import dataclasses
 import re
 from dataclasses import dataclass
 
+from in_the_dark import known_issues
 from in_the_dark import script_facts
 from in_the_dark.results import PortResult
 
@@ -1360,6 +1361,12 @@ def guidance_for_ports(target: str, ports) -> list[PortGuidance]:
         ]
         if facts:
             advice = dataclasses.replace(advice, facts=tuple(facts))
+
+        # A named known-issue lead (e.g. vsftpd 2.3.4's backdoor) is more
+        # specific than the generic searchsploit lead, so it goes first.
+        issue = known_issues.lead_for(port.product, port.version)
+        if issue:
+            advice = dataclasses.replace(advice, notes=(issue,) + advice.notes)
 
         entries.append(PortGuidance(port, advice))
 
