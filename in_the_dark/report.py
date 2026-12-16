@@ -133,6 +133,89 @@ def shown_command(argv):
     return shown
 
 
+def _guidance_section(saved, host, open_ports):
+    """
+    The "where to look next" guidance, as Markdown lines: per open port,
+    what the service is, why it matters, what to check, suggested
+    commands, and any named known-issue leads.
+
+    This reuses the same guidance.guidance_for_ports() producers the
+    on-screen flow uses, so the written report carries the tool's most
+    useful output - not just the raw scan and the tester's notes. It
+    stays honest: the intro and the leads say "verify", never
+    "vulnerable". Nmap's confirmed script facts are deliberately left
+    out here, since they already have their own section above.
+
+    Returns [] when there is nothing to say, so the caller can add it
+    unconditionally.
+    """
+
+    if host is None or not open_ports:
+        return []
+
+    entries = guidance.guidance_for_ports(saved.target, host.ports)
+    if not entries:
+        return []
+
+    lines = [
+        "",
+        "## Where to look next",
+        "",
+        "_Automated next-step suggestions, from the open ports and the "
+        "service versions Nmap reported. A version match is a lead to "
+        "verify against this target, not a confirmed vulnerability._",
+        "",
+    ]
+
+    for entry in entries:
+        lines += [f"### {md(_port_label(entry.port))} - {md(_service_label(entry.port))}", ""]
+
+        if entry.same_as is not None:
+            lines += [
+                f"Another way into the service on {md(_port_label(entry.same_as))} "
+                "- see its guidance above.",
+                "",
+            ]
+            continue
+
+        advice = entry.advice
+        if advice is None:
+            continue
+
+        lines += [
+            f"**What it is:** {md(advice.what)}",
+            "",
+            f"**Why it matters:** {md(advice.why)}",
+            "",
+        ]
+
+        if advice.caution:
+            lines += [f"> **Heads-up:** {md(advice.caution)}", ""]
+
+        if advice.checks:
+            lines += ["**Check next:**", ""]
+            for number, step in enumerate(advice.checks, 1):
+                lines.append(f"{number}. {md(step)}")
+            lines.append("")
+
+        if advice.commands:
+            # One copy-pasteable block per port: each command preceded by
+            # its purpose as a shell comment.
+            block = []
+            for command in advice.commands:
+                block.append(f"# {clean(command.purpose)}")
+                block.append(clean(command.command))
+            lines += ["**Suggested commands:**", "", code_block("\n".join(block)), ""]
+
+        if advice.notes:
+            lines += ["**Leads and notes:**", ""]
+            for note in advice.notes:
+                lines.append(f"- {md(note)}")
+            lines.append("")
+
+    return lines
+
+
 def build_report(saved, notebook, generated_at=None):
     """Build the Markdown report for one saved scan and its notes."""
 
@@ -239,6 +322,10 @@ def build_report(saved, notebook, generated_at=None):
         lines += ["", "## Confirmed by Nmap's scripts", ""]
         for where, fact in facts:
             lines.append(f"- **{md(where)}:** {md(fact.text)} _({md(fact.script)})_")
+
+    # Where to look next - the service guidance and known-issue leads,
+    # the same output the on-screen flow shows.
+    lines += _guidance_section(saved, host, open_ports)
 
     # Notes, grouped by where they apply
     plain_notes = [note for note in notebook.notes if not note.is_finding]

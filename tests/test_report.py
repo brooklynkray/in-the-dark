@@ -72,8 +72,35 @@ BOOK = notes.NoteBook((
 def test_report_has_the_main_sections(tmp_path):
     text = report.build_report(make_saved(tmp_path), BOOK, GENERATED_AT)
     for heading in ("# Reconnaissance report: 10.10.10.5", "## Summary",
-                    "## Findings", "## Open ports", "## Notes", "## Scan details"):
+                    "## Findings", "## Open ports", "## Where to look next",
+                    "## Notes", "## Scan details"):
         assert heading in text
+
+
+def test_report_carries_the_where_to_look_next_guidance(tmp_path):
+    text = report.build_report(make_saved(tmp_path), BOOK, GENERATED_AT)
+    section = text[text.index("## Where to look next"):text.index("## Notes")]
+    # A per-port entry with the guidance parts and a copy-pasteable
+    # command block, for the open FTP and HTTP ports.
+    assert "### 21/tcp - ftp" in section
+    assert "**What it is:**" in section
+    assert "**Why it matters:**" in section
+    assert "**Check next:**" in section
+    assert "**Suggested commands:**" in section
+    # The command's purpose rides along as a shell comment in the block.
+    assert "# connect, then log in as 'anonymous'" in section
+
+
+def test_report_guidance_includes_named_known_issue_leads(tmp_path):
+    # vsftpd 2.3.4 is the famous backdoored build - it should surface as
+    # a lead (to verify), carried into the written report.
+    port = results.PortResult(21, "tcp", "open", "ftp", "vsftpd", "2.3.4", method="probed")
+    saved = make_saved(tmp_path, ports=(port,))
+    text = report.build_report(saved, notes.NoteBook(), GENERATED_AT)
+    section = text[text.index("## Where to look next"):]
+    assert "**Leads and notes:**" in section
+    assert "vsftpd 2.3.4" in section
+    assert "verify" in section.lower()
 
 
 def test_summary_counts(tmp_path):
