@@ -1,3 +1,3 @@
 """The In the Dark version, shown at startup and in reports."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
