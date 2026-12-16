@@ -124,7 +124,7 @@ Only scan machines you're allowed to test.
 - **Review saved scans** without re-running Nmap.
 - **Notes and findings** with severities (info to critical), listed most severe first.
 - **Guided web content discovery** with `gobuster`, results explained by status code.
-- **Markdown reports** you can paste straight into a write-up.
+- **Markdown reports** you can paste straight into a write-up - and they carry the full "where to look next" guidance and named leads, not just the raw ports, so the report is as useful as the live session.
 
 ## Roadmap
 
