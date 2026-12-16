@@ -162,6 +162,7 @@ def _quick_wins(target, host, open_ports):
                 "SMB accepted a session with no real credentials, so its "
                 "shares can be listed - and sometimes read - straight away.",
                 ports=("445/tcp",),
+                attack_ids=("T1135", "T1087"),
             ))
 
     for port in open_ports:
@@ -177,6 +178,7 @@ def _quick_wins(target, host, open_ports):
                     follow_up="Read everything offline, then reuse any "
                               "credentials you find on the other services.",
                     ports=(label,),
+                    attack_ids=("T1078", "T1552.001"),
                 ))
             elif script == "http-git":
                 moves.append(Move(
@@ -185,6 +187,7 @@ def _quick_wins(target, host, open_ports):
                     "An exposed .git can be rebuilt into the site's full "
                     "source - often with secrets in its commit history.",
                     ports=(label,),
+                    attack_ids=("T1552.001", "T1213"),
                 ))
             elif script == "nfs-showmount":
                 moves.append(Move(
@@ -193,6 +196,7 @@ def _quick_wins(target, host, open_ports):
                     "An NFS share is exported; mount it and read it, and "
                     "watch for weak permissions you can write through.",
                     ports=(label,),
+                    attack_ids=("T1039", "T1135"),
                 ))
 
     return moves
@@ -218,6 +222,7 @@ def _high_value(target, open_ports):
                       "certificate), build a username list, then move "
                       "through Kerberos to BloodHound and escalation.",
             ports=ad_ports,
+            attack_ids=("T1087.002", "T1558"),
         ))
 
     web_ports = [p for p in open_ports if _service(p) in _WEB_SERVICES]
@@ -235,6 +240,7 @@ def _high_value(target, open_ports):
             follow_up="Paths, versions and credentials found here feed "
                       "almost every other service.",
             ports=tuple(_label(p) for p in web_ports),
+            attack_ids=("T1595.003", "T1190"),
         ))
 
     db_ports = [p for p in open_ports if _service(p) in _DB_SERVICES]
@@ -245,6 +251,7 @@ def _high_value(target, open_ports):
             "A directly reachable database may take a blank or default "
             "login, and from there allow file read or command execution.",
             ports=tuple(_label(p) for p in db_ports),
+            attack_ids=("T1190", "T1078"),
         ))
 
     return moves
@@ -266,6 +273,7 @@ def _cred_reuse(open_ports):
         "password you turn up on one is worth trying on all of them "
         "before you brute-force anything.",
         ports=tuple(_label(p) for p in cred_ports),
+        attack_ids=("T1078", "T1110.004"),
     )]
 
 
@@ -284,6 +292,7 @@ def _leads(open_ports):
                 Tier.LEAD,
                 issue,
                 ports=(_label(port),),
+                attack_ids=("T1595.002",),
             ))
     return moves
 
@@ -301,6 +310,7 @@ def _groundwork(open_ports):
             "brute-forcing it. Come back once you have credentials from "
             "elsewhere.",
             ports=tuple(_label(p) for p in ssh_ports),
+            attack_ids=("T1110",),
         ))
     return moves
 
@@ -336,6 +346,7 @@ def opening_read(target, scan_result):
             "Nothing here stands out as a quick win, so enumerate each "
             "service in order, using the per-port guidance below.",
             ports=tuple(_label(p) for p in open_ports),
+            attack_ids=("T1046",),
         )]
 
     # Stable sort by tier: equal tiers keep the order they were added.
