@@ -28,12 +28,12 @@ def test_unknown_id_degrades_to_a_plain_link_not_an_error():
 def test_every_referenced_id_is_resolvable():
     # No move should carry an ID that does not resolve to a real label.
     ports = (
-        results.PortResult(21, "tcp", "open", "ftp", scripts=(
+        results.PortResult(21, "tcp", "open", "ftp", None, None, scripts=(
             results.ScriptResult("ftp-anon", "Anonymous FTP login allowed (FTP code 230)"),
         )),
-        results.PortResult(80, "tcp", "open", "http"),
+        results.PortResult(80, "tcp", "open", "http", None, None),
         results.PortResult(22, "tcp", "open", "ssh", "OpenSSH", "7.1"),
-        results.PortResult(445, "tcp", "open", "microsoft-ds"),
+        results.PortResult(445, "tcp", "open", "microsoft-ds", None, None),
     )
     result = results.ScanResult(host=results.HostResult(status="up", ports=ports))
     read = analysis.opening_read("10.10.10.5", result)
