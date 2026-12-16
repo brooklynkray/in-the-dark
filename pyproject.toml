@@ -15,7 +15,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "in-the-dark"
 # Kept in step with in_the_dark/version.py, which the code reads at runtime.
-version = "0.7.0"
+version = "1.0.0"
 description = "Guided security reconnaissance and enumeration that explains what it finds and where to look next."
 readme = "README.md"
 requires-python = ">=3.11"
