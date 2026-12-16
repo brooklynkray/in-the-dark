@@ -503,6 +503,66 @@ def _privilege_requiring_capabilities(scan_config):
     return needed
 
 
+def _join_readable(parts):
+    """
+    Join a list into readable English: "a", "a and b", "a, b and c".
+    Used for the one-line scan summary, so it reads as a sentence
+    rather than a comma-spliced list.
+    """
+
+    if not parts:
+        return ""
+    if len(parts) == 1:
+        return parts[0]
+    return f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _scan_summary_sentence(scan_config):
+    """
+    One plain-English sentence describing the whole scan, built from the
+    chosen ScanConfig. This replaces the old "Purpose" block, which
+    simply concatenated each option's standalone explanation and so read
+    as a run-on. Here the point is a quick, coherent "this is what you
+    are about to run" that a user can confirm at a glance - the detailed
+    reasoning already appeared beside each question.
+    """
+
+    technique_name = scan.TECHNIQUE_INFO[scan_config.technique].name
+
+    scope_phrase = {
+        scan.PortScope.COMMON: "the ~100 most common TCP ports",
+        scan.PortScope.TOP_1000: "the top 1000 TCP ports",
+        scan.PortScope.ALL_TCP: "all 65535 TCP ports",
+    }.get(scan_config.port_scope)
+    if scope_phrase is None:  # CUSTOM
+        scope_phrase = f"TCP ports {scan_config.custom_ports}"
+
+    sentence = f"A {technique_name} scan of {scope_phrase}"
+
+    extras = []
+    if scan_config.service_detection:
+        extras.append("service and version detection")
+    if scan_config.default_scripts:
+        extras.append("Nmap's default scripts")
+    if scan_config.os_detection:
+        extras.append("OS detection")
+    if scan_config.udp_scan:
+        extras.append("a UDP sweep")
+    if extras:
+        sentence += f", with {_join_readable(extras)}"
+
+    # "T3 - Normal" -> "T3 (Normal)" so it sits inside the sentence.
+    timing_name = scan.TIMING_INFO[scan_config.timing].name.replace(" - ", " (")
+    if "(" in timing_name:
+        timing_name += ")"
+    sentence += f", at {timing_name} timing"
+
+    if scan_config.skip_host_discovery:
+        sentence += "; host discovery (ping) is skipped and the target treated as up"
+
+    return sentence + "."
+
+
 def display_scan_preview(target_info, scan_config, elevated):
     """
     Show the chosen scan configuration, its purpose, and the exact
@@ -555,23 +615,9 @@ def display_scan_preview(target_info, scan_config, elevated):
     timing_info = scan.TIMING_INFO[scan_config.timing]
     cli.list_items("Timing", [timing_info.name])
 
-    purpose = technique_info.why
-    if scan_config.skip_host_discovery:
-        purpose = f"{purpose} {scan.HOST_DISCOVERY_INFO.why}"
-    purpose = f"{purpose} {port_info.why}"
-    if scan_config.service_detection:
-        purpose = f"{purpose} {scan.SERVICE_DETECTION_INFO.why}"
-    if scan_config.default_scripts:
-        purpose = f"{purpose} {scan.DEFAULT_SCRIPTS_INFO.why}"
-    if scan_config.os_detection:
-        purpose = f"{purpose} {scan.OS_DETECTION_INFO.why}"
-    if scan_config.udp_scan:
-        purpose = f"{purpose} {scan.UDP_SCAN_INFO.why}"
-    purpose = f"{purpose} {timing_info.why}"
-
     print()
-    print("Purpose:")
-    print(f"  {purpose}")
+    print("In short:")
+    cli.line(_scan_summary_sentence(scan_config), indent=2)
 
     needed = _privilege_requiring_capabilities(scan_config)
     if scan_config.run_with_sudo and needed:
@@ -1132,7 +1178,12 @@ def save_scan_result(
         cli.warning(f"Could not save scan results: {error}")
         return None
 
-    cli.success(f"Scan results saved to {path}")
+    cli.success("Scan results saved to:")
+    cli.line(str(path.resolve()), indent=4)
+    cli.info(
+        'Reopen it any time from the start menu with "Review a saved scan" '
+        "- that is also where you add notes and export a report later."
+    )
     return path
 
 
@@ -1437,7 +1488,8 @@ def export_report(saved, notebook):
         cli.warning(f"Could not write the report: {error}")
         return None
 
-    cli.success(f"Report saved to {path}")
+    cli.success("Report saved to:")
+    cli.line(str(path.resolve()), indent=4)
     cli.info(
         "It's Markdown: open it in any text editor, or paste it into "
         "GitHub, Obsidian or a write-up."

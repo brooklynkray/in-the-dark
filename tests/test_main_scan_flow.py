@@ -385,6 +385,48 @@ def test_preview_warns_when_os_detection_selected_without_privilege(capsys):
     assert OS_ONLY_WARNING in output
 
 
+# ---------------------------------------------------------------------------
+# _scan_summary_sentence() - the one-line "In short" summary
+# ---------------------------------------------------------------------------
+
+def test_summary_sentence_reads_as_one_coherent_sentence():
+    scan_config = scan.ScanConfig()  # defaults
+    sentence = main._scan_summary_sentence(scan_config)
+    assert sentence == (
+        "A TCP Connect scan of the top 1000 TCP ports, with service and "
+        "version detection and Nmap's default scripts, at T3 (Normal) timing."
+    )
+
+
+def test_summary_sentence_lists_every_enabled_capability():
+    scan_config = scan.ScanConfig(
+        technique=scan.Technique.SYN,
+        port_scope=scan.PortScope.ALL_TCP,
+        os_detection=True,
+        udp_scan=True,
+        skip_host_discovery=True,
+    )
+    sentence = main._scan_summary_sentence(scan_config)
+    assert "TCP SYN scan of all 65535 TCP ports" in sentence
+    assert "OS detection" in sentence
+    assert "a UDP sweep" in sentence
+    assert "host discovery (ping) is skipped" in sentence
+
+
+def test_summary_sentence_names_custom_ports():
+    scan_config = scan.ScanConfig(
+        port_scope=scan.PortScope.CUSTOM, custom_ports="80,443"
+    )
+    assert "TCP ports 80,443" in main._scan_summary_sentence(scan_config)
+
+
+def test_preview_shows_the_summary_not_a_run_on_purpose(capsys):
+    main.display_scan_preview(TARGET, scan.ScanConfig(), elevated=True)
+    output = capsys.readouterr().out
+    assert "In short:" in output
+    assert "Purpose:" not in output
+
+
 def test_preview_does_not_warn_when_os_detection_selected_with_privilege(capsys):
     scan_config = scan.ScanConfig(os_detection=True)
     main.display_scan_preview(TARGET, scan_config, elevated=True)
@@ -515,8 +557,11 @@ def test_preview_shows_host_discovery_skipped_and_explains_why(capsys):
     scan_config = scan.ScanConfig(skip_host_discovery=True)
     main.display_scan_preview(TARGET, scan_config, elevated=True)
     output = capsys.readouterr().out
+    # Shown in the configuration table, and explained concisely in the
+    # one-line summary (the full reasoning already appeared at the
+    # question; the preview no longer repeats every option's essay).
     assert "Skipped (-Pn)" in output
-    assert scan.HOST_DISCOVERY_INFO.why in output
+    assert "host discovery (ping) is skipped and the target treated as up" in output
 
 
 def test_preview_annotates_automatic_ipv6_flag(capsys):
