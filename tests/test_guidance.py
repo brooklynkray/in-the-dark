@@ -224,6 +224,23 @@ def test_smb_service_names_all_route_to_smb_guidance():
         assert any(command.tool == "smbclient" for command in advice.commands)
 
 
+def test_a_famous_version_gets_its_named_lead_first():
+    entries = _scan_wide(
+        _port(service="ftp", port=21, product="vsftpd", version="2.3.4", method="probed")
+    )
+    notes = entries[0].advice.notes
+    assert any("CVE-2011-2523" in note for note in notes)
+    # The named lead comes before the generic searchsploit lead.
+    assert "CVE-2011-2523" in notes[0]
+
+
+def test_a_patched_version_gets_no_named_lead():
+    entries = _scan_wide(
+        _port(service="ftp", port=21, product="vsftpd", version="3.0.3", method="probed")
+    )
+    assert not any("CVE-" in note for note in entries[0].advice.notes)
+
+
 def test_smb_checks_share_access_not_just_existence():
     advice = guidance.guidance_for(TARGET, _port(service="microsoft-ds", port=445))
     tools = [command.tool for command in advice.commands]
