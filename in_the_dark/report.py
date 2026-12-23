@@ -27,6 +27,7 @@ into a confirmed vulnerability.
 import re
 from datetime import datetime, timezone
 
+from in_the_dark import fieldguide
 from in_the_dark import guidance
 from in_the_dark import notes
 from in_the_dark import script_facts
@@ -212,6 +213,10 @@ def _guidance_section(saved, host, open_ports):
             for note in advice.notes:
                 lines.append(f"- {md(note)}")
             lines.append("")
+
+        entry_in_guide = fieldguide.for_scanned_port(entry.port)
+        if entry_in_guide is not None and entry_in_guide.defend:
+            lines += [f"**How to lock it down:** {md(entry_in_guide.defend)}", ""]
 
     return lines
 

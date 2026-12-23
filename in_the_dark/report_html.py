@@ -34,6 +34,7 @@ from datetime import timezone
 
 from in_the_dark import analysis
 from in_the_dark import attack
+from in_the_dark import fieldguide
 from in_the_dark import guidance
 from in_the_dark import notes as notes_module
 from in_the_dark import report
@@ -321,6 +322,9 @@ def _guidance_html(target, host, open_ports):
             parts.append('<pre>' + "\n".join(block) + '</pre>')
         for note in advice.notes:
             parts.append(f'<div class="lead">{e(note)}</div>')
+        in_guide = fieldguide.for_scanned_port(entry.port)
+        if in_guide is not None and in_guide.defend:
+            parts.append(f'<p class="kv"><b>How to lock it down:</b> {e(in_guide.defend)}</p>')
         parts.append('</div>')
     parts.append('</div>')
     return "\n".join(parts)

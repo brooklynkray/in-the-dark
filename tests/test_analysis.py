@@ -166,3 +166,18 @@ def test_a_real_windows_signal_still_reads_as_windows():
     ports = [_port(445, "microsoft-ds"), _port(3389, "ms-wbt-server")]
     read = analysis.opening_read("10.10.10.5", _result(ports))
     assert "windows" in read.headline.lower()
+
+
+def test_winrm_is_a_login_service_not_a_website():
+    # Nmap labels 5985 "http"; the read used to suggest web enumeration.
+    from in_the_dark.results import HostResult, PortResult, ScanResult
+
+    def port(number, service):
+        return PortResult(port=number, protocol="tcp", state="open", service=service,
+                          product="Microsoft HTTPAPI httpd", version="2.0")
+    host = HostResult(status="up", ports=(port(445, "microsoft-ds"), port(5985, "http")))
+    read = analysis.opening_read("192.0.2.1", ScanResult(host=host, hosts_up=1))
+    titles = [move.title for move in read.moves]
+    assert not any("web service" in title for title in titles)
+    reuse = next(m for m in read.moves if m.title.startswith("Reuse"))
+    assert "5985/tcp" in reuse.ports

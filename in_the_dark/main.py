@@ -3,6 +3,7 @@
 import argparse
 import dataclasses
 import os
+import sys
 import tempfile
 
 import shutil
@@ -15,6 +16,7 @@ from in_the_dark import cli
 from in_the_dark import environment
 from in_the_dark import executor
 from in_the_dark import guidance
+from in_the_dark import learn
 from in_the_dark import notes
 from in_the_dark import ports
 from in_the_dark import report
@@ -1327,9 +1329,9 @@ def _toggle_detail():
 
 def choose_start_action():
     """
-    Ask what to do first. Returns "scan", "review" or "exit". The
-    detail-level toggle ("d") changes a setting and re-asks rather than
-    returning, so it never counts as one of the three real actions.
+    Ask what to do first. Returns "scan", "review" or "exit". Learning
+    ("l") and the detail-level toggle ("d") do their thing and come back
+    here, so neither counts as one of the three real actions.
     """
 
     while True:
@@ -1344,6 +1346,7 @@ def choose_start_action():
             ("1", "Run a new scan"),
             ("2", "Review a saved scan"),
             ("3", "Exit"),
+            ("l", "Learn (drills, practice hosts, field guide)"),
             ("d", detail_label),
         ])
 
@@ -1363,7 +1366,11 @@ def choose_start_action():
             _toggle_detail()
             continue
 
-        cli.warning("Invalid choice. Please enter 1, 2, 3 or d.")
+        if choice in ("l", "learn"):
+            learn.menu(display_opening_read)
+            continue
+
+        cli.warning("Invalid choice. Please enter 1, 2, 3, l or d.")
 
 
 def _format_saved_at(created_at):
@@ -1922,6 +1929,22 @@ def explore_exploits(saved, notebook):
     return updated
 
 
+def compare_with_earlier(saved):
+    """Show what changed between this scan and the one before it."""
+
+    scans, _ = storage.list_saved_scans(saved.path.parent)
+    # Newest first, and the file names start with the time, so everything
+    # after this scan in the list is older than it.
+    older = [
+        other for other in scans
+        if other.target == saved.target and other.path.name < saved.path.name
+    ]
+    if not older:
+        cli.info("There is no earlier scan of this target to compare with.")
+        return
+    learn.show_comparison(older[0], saved)
+
+
 def work_on_scan(saved):
     """
     Show a saved scan with its notes, and let the user add notes and
@@ -1962,6 +1985,7 @@ def work_on_scan(saved):
             ("6", "Export an interactive HTML report"),
             ("7", "Explore a web service (gobuster)"),
             ("8", "Search Exploit-DB for a version (searchsploit)"),
+            ("9", "What changed since the last scan of this target"),
             ("b", "Back"),
         ])
 
@@ -1987,8 +2011,11 @@ def work_on_scan(saved):
             notebook = explore_web(saved, notebook)
         elif choice == "8":
             notebook = explore_exploits(saved, notebook)
+        elif choice == "9":
+            compare_with_earlier(saved)
+            continue
         else:
-            cli.warning("Invalid choice. Enter 1 to 8, or b.")
+            cli.warning("Invalid choice. Enter 1 to 9, or b.")
             continue
 
         display_notes(notebook)
@@ -2155,6 +2182,12 @@ def build_arg_parser():
             "  in-the-dark scanme.nmap.org -p common --report\n"
             "  in-the-dark 10.10.10.5 -t syn -O --sudo\n"
             "  in-the-dark 10.10.10.5 -p 80,443,8080 --dry-run\n"
+            "\n"
+            "Learn (nothing is scanned):\n"
+            "  in-the-dark explain smb          # a port, service or Nmap flag\n"
+            "  in-the-dark drill                # ten quick questions\n"
+            "  in-the-dark practice             # read a made-up scan\n"
+            "  in-the-dark compare              # what changed between two scans\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -2365,8 +2398,13 @@ def run():
     both handled gracefully rather than showing a Python traceback.
     """
 
-    args = build_arg_parser().parse_args()
+    # The learning commands are words where a target would go. A machine
+    # really named "drill" can still be scanned by address or full name.
+    learning = sys.argv[1:2] and sys.argv[1] in learn.COMMANDS
+    args = None if learning else build_arg_parser().parse_args()
     try:
+        if learning:
+            raise SystemExit(learn.run_command(sys.argv[1:], display_opening_read))
         if args.target is None:
             main()
             return
