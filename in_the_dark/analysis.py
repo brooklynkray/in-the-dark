@@ -110,6 +110,13 @@ def _open_ports(host):
 
 
 def _service(port):
+    """
+    The service name to reason with. Nmap often labels WinRM's ports as
+    plain HTTP, but WinRM is a login service and not a website, so the
+    port number wins there, as it does in guidance.py.
+    """
+    if port.port in guidance._WINRM_PORTS:
+        return "wsman"
     return (port.service or "").lower()
 
 

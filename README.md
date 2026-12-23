@@ -12,102 +12,48 @@
 
 <p align="center">
   <b>The recon tool that explains itself.</b><br>
-  It runs Nmap for you, opens every scan with a ranked plan of where to start,<br>
-  explains what it found and which tools to use, and writes it all up as a report.
+  Scan a host, get a ranked plan of where to start, understand every step,<br>
+  and write it up. Then drill what you learned until it sticks.
 </p>
 
 <p align="center">
-  <sub>Made for people learning pentesting on authorised labs like TryHackMe and Hack The Box ·
-  <a href="https://buymeacoffee.com/brooklynkrm">support the project ☕</a></sub>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#learn-with-it">Learn with it</a> ·
+  <a href="#work-with-it">Work with it</a> ·
+  <a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/sample-report.html">Sample report</a> ·
+  <a href="https://github.com/brooklynkray/in-the-dark/blob/main/docs/THREAT-MODEL.md">Threat model</a>
 </p>
 
 ---
 
-## The problem
-
 You run a scan. You get a wall of open ports and version numbers. Then what?
 
-Every other tool assumes you already know. In the Dark doesn't. For each thing it finds, it tells you **what it is, why it matters, what to check next, and which tool to use** — in plain English, while you learn the real tools rather than hiding behind this one. Every command is shown in full before it runs, and nothing happens without your say-so.
-
-It's built for people who are learning, but it stays honest enough for people who aren't: it never claims a vulnerability it hasn't confirmed, and it shows you exactly what it's doing at every step.
-
-## See it in action
-
-**1. Start it and pick a target.** You answer plain questions — no flags to memorise — and always see the exact Nmap command before it runs.
+In the Dark answers that. It runs Nmap for you, reads the whole host at once, and tells you **where to start, why it matters, what to check next and which tool to use**, in plain English. It shows every command before it runs, and it never claims a vulnerability it hasn't confirmed.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/start-menu.png" alt="The start menu" width="640">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/opening-read.png" alt="The HTML report, led by a ranked plan of where to start" width="820">
 </p>
-
-**2. It scans, then opens with a plan.** Before the per-port detail, it gives you an **opening read** — one analyst's-eye summary of the whole host and a *ranked* list of where to start, quick wins first, slow brute-force last. Each move is tagged with its [MITRE ATT&CK](https://attack.mitre.org/) technique, so the advice speaks the same language as the frameworks defenders and red teams already use. Then the detail: things Nmap's scripts *confirmed* come first (here: an exposed `.git` folder and hidden paths in `robots.txt`), followed by what to check and which tools to use. Notice it's honest — a version is a *lead to verify*, never a "you're vulnerable".
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/guided-analysis.png" alt="The opening read: a ranked, ATT&CK-tagged plan of where to start, above the scan results and confirmed facts" width="820">
-</p>
-
-**3. Dig deeper where it counts.** Found a web service? It runs a guided `gobuster` scan and explains every path it finds. Spotted a product and version? It can run `searchsploit` against your **local, offline** Exploit-DB copy and list the candidate exploits — honestly flagged as leads to verify, never as proof.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="Guided gobuster web scan, each path explained by its status code" width="820">
-</p>
-
-**4. Write it up.** One command turns the whole scan and your notes into a clean Markdown report, ready to paste into a write-up — or an interactive, single-file **HTML report** you can open in any browser or hand to someone else. The opening read is its centrepiece, with clickable ATT&CK links and collapsible sections; it's fully self-contained, so it needs no internet and phones nowhere.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/opening-read.png" alt="The interactive HTML report, led by the opening read and ATT&CK-tagged moves" width="820">
-</p>
-
-<p align="center">
-  <sub><a href="https://htmlpreview.github.io/?https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/sample-report.html">▶ Open a live sample report in your browser</a> &nbsp;·&nbsp; synthetic demo host, nothing real</sub>
-</p>
-
-## Why it's different
-
-- **It opens with a plan.** Before any port-by-port detail, it reads the whole host at once and hands you a *ranked* list of where to start — quick wins first, slow brute-force last — each tagged with its [MITRE ATT&CK](https://attack.mitre.org/) technique. Most tools dump the ports and leave the thinking to you.
-- **It explains, it doesn't just dump.** Other tools give you output and assume the knowledge. This one teaches as you go.
-- **It's honest.** A found version is a lead to verify, not a confirmed hole. It says "guessed" when Nmap guessed, and marks tools you don't have installed instead of pretending they're there.
-- **It joins the dots.** It spots a Windows **domain controller** from its ports and says so, flags an old Tomcat next to an exposed AJP port as a Ghostcat lead, and turns Nmap's script results into plain findings.
-- **It knows the classics.** It recognises famous version-specific issues — vsftpd 2.3.4's backdoor, Drupalgeddon2, the Samba and Rejetto HFS flaws behind well-known lab boxes — and names them, with the CVE, as leads to verify. It connects to nothing to do this; it reads the version Nmap already found.
-- **It's safe by design.** It never builds a shell command, never runs as root except Nmap itself (and only after you approve the exact command), and treats everything a target sends back as hostile. ([How it works safely](#how-it-works-safely).)
 
 ## Quick start
 
-You need **Python 3.11+** and **Nmap**. `gobuster` (web step) and `searchsploit` / Exploit-DB (offline exploit search) are optional; the tool tells you when a step needs one and how to install it.
-
-First install those, plus `pipx` (which installs Python apps cleanly).
-
-On Arch-based systems (including Omarchy):
+You need **Python 3.11+** and **Nmap**. `gobuster` and `searchsploit` are optional, and the tool tells you when a step wants one.
 
 ```bash
-sudo pacman -S nmap gobuster python-pipx
-```
+sudo pacman -S nmap gobuster python-pipx     # Arch, Omarchy
+sudo apt install nmap gobuster pipx          # Debian, Ubuntu, Kali
 
-On Debian-based systems (including Kali):
-
-```bash
-sudo apt install nmap gobuster pipx
-```
-
-Then install In the Dark and run it:
-
-```bash
 pipx install in-the-dark
 in-the-dark
 ```
 
-That's it — `in-the-dark` now works from any folder. `pipx` keeps it in its own isolated environment, so it never clashes with your other Python tools. Update it later with `pipx upgrade in-the-dark`.
-
 <details>
-<summary>Want the very latest, straight from GitHub?</summary>
+<summary>Get the newest version straight from GitHub, or run it from source</summary>
+
+New features land here before they reach PyPI.
 
 ```bash
-pipx install git+https://github.com/brooklynkray/in-the-dark.git
+pipx install --force git+https://github.com/brooklynkray/in-the-dark.git
 ```
-
-</details>
-
-<details>
-<summary>Prefer to run it straight from the source?</summary>
 
 ```bash
 git clone https://github.com/brooklynkray/in-the-dark.git
@@ -117,97 +63,98 @@ python3 -m in_the_dark
 
 </details>
 
-Only scan machines you're allowed to test.
+> **Only scan machines you own or have permission to test.** New to this? [TryHackMe](https://tryhackme.com), [Hack The Box](https://www.hackthebox.com) and Nmap's own `scanme.nmap.org` are there to be scanned.
 
-## Two ways to run it
+## Learn with it
 
-**Guided (default).** Run `in-the-dark` with no arguments and it walks you through every choice, explaining each one, shows you the exact command, and asks before it runs. Best for learning, and for when you want to think about each option.
+*New in 1.1.* These four commands scan nothing and need no internet, so they work on a train. They are also under **Learn** in the start menu.
 
-**Expert (scriptable).** Give it a target and it runs straight away — no questions — so it fits in a script, a loop over a host list, or a quick one-liner. It still prints the exact Nmap command before running; expert mode skips the confirmation, never the transparency.
+| Command | What it does |
+| --- | --- |
+| `in-the-dark explain smb` | Looks up a port, service, Nmap flag or idea. Try `445`, `-sS` or `zone transfer` |
+| `in-the-dark drill` | Ten quick questions. The ones you miss come back sooner |
+| `in-the-dark practice` | Shows you a made-up scan and asks what you would do first |
+| `in-the-dark compare` | Shows what changed between your last two scans of a target |
+
+**The field guide** covers 55 services, scan types and ideas. Each entry gives you a picture to remember it by, what to look for, how to lock it down, and what a defender would see.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/explain.png" alt="The field guide entry for SMB" width="820">
+</p>
+
+**Drills** mix recall with judgement: which port, which flag, and what you would do in a given situation. There are 90 questions, spaced out so that you revise what you are about to forget. Handy for CEH, Security+, PNPT and the like.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/drill.png" alt="Two scenario questions, one right and one wrong, each explained" width="820">
+</p>
+
+## Work with it
+
+**Guided.** Run `in-the-dark` on its own. It walks you through each choice, shows you the exact Nmap command, and asks before it runs.
+
+**Expert.** Give it a target and it runs straight away, so it fits in a script. It still prints the command first.
 
 ```bash
-in-the-dark 10.10.10.5                       # default scan, no prompts
-in-the-dark 10.10.10.5 -t syn -O --sudo      # SYN + OS detection, Nmap via sudo
-in-the-dark scanme.nmap.org -p common --report   # fast scan, write a Markdown report
-in-the-dark 10.10.10.5 --html                    # scan, then an interactive HTML report
-in-the-dark 10.10.10.5 -p 80,443,8080 --dry-run  # just show the command
+in-the-dark 10.10.10.5                           # default scan, no questions
+in-the-dark 10.10.10.5 -t syn -O --sudo          # SYN scan and OS detection
+in-the-dark scanme.nmap.org -p common --report   # quick scan and a Markdown report
+in-the-dark 10.10.10.5 --html                    # an interactive HTML report
+in-the-dark 10.10.10.5 -p 80,443 --dry-run       # only show the command
 ```
 
-The flags mirror the guided questions one-for-one (`-p common|top1000|all|<spec>`, `-t connect|syn`, `-O`, `-U`, `-Pn`, `-T 0..5`, `--no-service-detection`, `--no-default-scripts`, `--sudo`, `--report`, `--html`, `--dry-run`). Run `in-the-dark --help` for the full list. Exit codes are script-friendly: `0` success, `1` the scan produced nothing, `2` bad input.
+Run `in-the-dark --help` for every flag. Exit codes: `0` success, `1` nothing found or nothing to show, `2` bad input.
 
-## What it covers
+### What you get from a scan
 
-- **Guided Nmap scan.** Target (IPv4, IPv6 or hostname), then plain questions: scan technique, host discovery, port scope, service detection, default scripts (`-sC`), OS detection, timing, and whether to also scan UDP. You review the exact command and approve it; results are saved as JSON.
-- **An opening read.** A whole-host reasoning engine that weighs every open port together and gives you a ranked plan of where to start — quick wins first (anonymous FTP, an exposed `.git`, a null SMB session), then the high-value surfaces (the web, a domain controller, databases), then credential reuse and slower leads. Every move carries its [MITRE ATT&CK](https://attack.mitre.org/) technique IDs. It's deterministic: the same scan always gives the same read, and it reasons only from what Nmap actually saw.
-- **Confirmed findings from Nmap's scripts** — anonymous FTP, SMB signing not required, a redirect to a virtual host (with the `/etc/hosts` line to add), paths hidden in `robots.txt`, an exposed `.git`, and more.
-- **Service playbooks** for the web, FTP, SSH, DNS, SMB, the Active Directory stack (Kerberos, LDAP, WinRM, RDP, MSRPC), databases (MySQL, MSSQL, PostgreSQL), mail (SMTP, POP3, IMAP), and Telnet, VNC, NFS, finger and SNMP. Each reacts to what Nmap found and names the exact tool to use — `wpscan` for WordPress, `smbmap`/`netexec` for SMB, `kerbrute` for Active Directory, `ssh-audit`, `dnsrecon`, and so on. Anything else gets sensible general advice.
-- **Named known-issue leads** — recognises famous product-and-version combinations (vsftpd 2.3.4, Drupalgeddon2, Samba usermap, Rejetto HFS, Webmin, and more) and names them with their CVE as leads to verify, never as confirmed vulnerabilities.
-- **Scan-wide smarts** — recognises a domain controller, flags Ghostcat on an AJP + old-Tomcat pair, and advises SMB once across ports 139 and 445.
-- **Review saved scans** without re-running Nmap.
-- **Notes and findings** with severities (info to critical), listed most severe first.
-- **Guided web content discovery** with `gobuster`, results explained by status code.
-- **Offline Exploit-DB search** with `searchsploit` — builds the query from a service's product and version, lists the candidate exploits (with their EDB ids), and saves them as a note. It's local and makes no network connection, so it gives nothing away; a match is a lead to verify, never confirmation the target is vulnerable.
-- **Markdown reports** you can paste straight into a write-up - and they carry the full "where to look next" guidance and named leads, not just the raw ports, so the report is as useful as the live session.
-- **Interactive HTML reports** — one self-contained file (no internet, no external anything) built around the opening read, with clickable ATT&CK links, tier filtering and collapsible sections. Open it in a browser or hand it to someone else.
+- **An opening read.** A ranked plan for the whole host: confirmed quick wins first, slow guesswork last. Each move carries its [MITRE ATT&CK](https://attack.mitre.org/) technique. It is built from fixed rules, not AI, so the same scan always gives the same answer.
+- **Confirmed facts.** Anonymous FTP, guest SMB, an exposed `.git`, hidden paths in `robots.txt`, names in a certificate, and more, taken from Nmap's own scripts.
+- **A playbook for each service.** Web, FTP, SSH, DNS, SMB, Active Directory, databases, mail, SNMP, NFS and others, with commands ready to copy and a note if you don't have the tool.
+- **Known-issue leads.** Famous versions such as vsftpd 2.3.4 or Drupalgeddon2 are named with their CVE, always as something to verify.
+- **Next steps built in.** Guided `gobuster` for websites, and an offline Exploit-DB search through `searchsploit`.
+- **Notes and findings,** rated from info to critical and saved beside the scan.
+- **Reports.** Markdown for your write-up, or one self-contained HTML file. Both say how to lock each service down, which is the part a client needs.
 
-## Learn the tools behind the advice
+<p align="center">
+  <img src="https://raw.githubusercontent.com/brooklynkray/in-the-dark/main/docs/images/web-scan.png" alt="A guided gobuster scan, with each path explained by its status code" width="820">
+</p>
 
-In the Dark names every tool it suggests, so you can go and read its real documentation — the point is to teach, not to hide the tools. Good official references to keep open while you work:
+### Before and after
 
-- **Nmap reference guide** (every flag, explained): <https://nmap.org/book/man.html>
-- **Nmap: Network Scanning** — the complete book, free online: <https://nmap.org/book/>
-- **Nmap NSE scripts** (what `-sC` actually runs): <https://nmap.org/nsedoc/>
-- **gobuster** (the guided web step): <https://github.com/OJ/gobuster>
-- **searchsploit / Exploit-DB** (the offline exploit search): <https://www.exploit-db.com/searchsploit>
+Scan a host, fix it, scan it again, then run `in-the-dark compare`. It lists new ports, closed ports and changed versions, and warns you if the two scans didn't check the same things.
 
-When the guidance points you at a tool it doesn't ship with — `wpscan`, `smbmap`, `netexec`, `kerbrute`, `ssh-audit`, `dnsrecon` and the rest — look up that project's own docs; In the Dark tells you the command to start from, and the tool's manual tells you the rest.
+## Can you trust it?
 
-> New to this? Practise only on targets built for it — [TryHackMe](https://tryhackme.com), [Hack The Box](https://www.hackthebox.com) and Nmap's own `scanme.nmap.org` are made to be scanned. Everywhere else, get permission first.
+It runs other programs and reads data from machines you don't control, so this matters.
 
-## Roadmap
+- **No shell, ever.** Commands are argument lists, so `10.10.10.5; rm -rf ~` is one invalid target, not two commands.
+- **No free-text Nmap flags.** Every option maps to a fixed, allowed flag.
+- **Only Nmap is ever run as root,** and only when you ask for a scan that needs it.
+- **Everything a target sends back is treated as hostile.** Banners are cleaned before they reach your terminal and escaped before they reach a report.
+- **Your results stay yours.** They are saved in `results/` where you ran it, readable only by you. Nothing is uploaded and there is no telemetry.
 
-In the Dark is actively being built. It already installs from PyPI as a single `in-the-dark` command and does the whole flow — scan, reason, enumerate, report; here's what's planned next:
+The [threat model](https://github.com/brooklynkray/in-the-dark/blob/main/docs/THREAT-MODEL.md) has the full version, including what it does *not* protect against. Found a hole? See [SECURITY.md](https://github.com/brooklynkray/in-the-dark/blob/main/SECURITY.md).
 
-- Still more named known-issue leads, and deeper per-service playbooks (an ongoing effort).
-- More scan-wide pattern spotting (recognising a kind of box from its whole set of ports).
-- Quality-of-life touches across the whole flow.
+## Going deeper
 
-Ideas and feedback are very welcome — open an issue.
+In the Dark names the real tools so that you can go and learn them. Good places to start: the [Nmap reference guide](https://nmap.org/book/man.html), the free [Nmap book](https://nmap.org/book/), the [NSE script docs](https://nmap.org/nsedoc/), [gobuster](https://github.com/OJ/gobuster) and [searchsploit](https://www.exploit-db.com/searchsploit).
 
-## How it works safely
+## Contributing
 
-This tool runs other programs and handles data from the hosts it scans, so a few decisions are deliberate. If you're just using it, you don't need to read this — but if you're wondering whether it's trustworthy, here's why it is. For the reasoned, interview-grade version — assets, adversaries, trust boundaries, the control for each threat, and an honest account of what is *not* defended — see the full [**threat model**](docs/THREAT-MODEL.md).
-
-- **No shell, ever.** Commands are built as argument lists and run with `shell=False`. A target like `10.10.10.5; rm -rf ~` reaches Nmap as one (invalid) argument, not a second command.
-- **No free-text flags.** Every option maps to a fixed, allow-listed flag. A free-text flag box would be an injection surface even without a shell (for example `--script` or output options). This is the single rule that stops a root-run Nmap from becoming a root shell.
-- **Targets are validated before use.** Only IP addresses and well-formed hostnames are accepted, so a value that starts with `-` can never be read by Nmap as an option.
-- **Everything a target sends back is untrusted.** Banners, product strings, reverse DNS and Nmap's raw output could carry terminal control sequences (clear the screen, forge a fake `[+]` line) or worse. Every string printed passes through `safe_text.clean()`, which replaces control and invisible characters — including C1 controls like U+009B — with a visible marker.
-- **Only Nmap is ever elevated, and only with consent.** When a scan needs root (SYN, OS detection, UDP), the preview shows the exact `sudo -n -- nmap ...` command and the approval says so. `sudo -v` asks for your password in the open; the scan then runs with `-n`, so sudo can never sit on a hidden prompt. Input handling, parsing and saving never run as root.
-- **Guidance never claims a vulnerability.** The advice reacts only to what Nmap observed. An identified version becomes a `searchsploit` lead to verify, never a confirmed finding, and suggested tools are checked against your `PATH`.
-- **Default scripts are a fixed flag.** `-sC` runs only Nmap's own built-in scripts; there's no way to name one. A hostname taken from script output (for an `/etc/hosts` suggestion) must pass validation first, so a hostile server can't slip shell syntax into a command you might copy.
-- **The web step follows the same rules.** No shell, no free-text `gobuster` flags; the target is re-validated from the saved scan, a custom wordlist must be a real file passed as an absolute path, and output is parsed defensively, capped and cleaned.
-- **Saved results are untrusted when read back.** A results file could be edited between runs, so the loader only lists files matching the generated name pattern, opens them without following symlinks, caps the size, checks the schema version, type-checks every field, and cleans control characters. A file that fails is skipped with a reason, never loaded.
-- **Reports can't be hijacked by what they quote.** Banners and notes are escaped before they go into a report — through `html.escape()` for the HTML report, Markdown-escaping for the Markdown one — so a hostile banner can't inject script, markup, links, or break the findings table. The HTML report's only links are to `attack.mitre.org`, built from fixed technique IDs, never from scanned data.
-- **Saved results** get generated file names (never built from the target, so no path traversal), are never overwritten, and are readable only by you (`0600`).
-
-## Results files
-
-Each completed scan is saved as `results/scan-<UTC timestamp>-<random>.json`: the `schema_version`, the target, the scan choices, the exact command that ran, and the parsed results. Notes and findings live in a separate `scan-<...>.notes.json` beside it, so the scan file — the evidence — is never rewritten. Notes files are private (`0600`), written atomically, and checked on load. `results/*.json` is git-ignored, so scan data is never committed by accident.
-
-## Running the tests
+Ideas, bug reports and corrections to the field guide are all welcome: [open an issue](https://github.com/brooklynkray/in-the-dark/issues) or read [CONTRIBUTING.md](https://github.com/brooklynkray/in-the-dark/blob/main/CONTRIBUTING.md).
 
 ```bash
+python3 -m pip install -r requirements-dev.txt
 python3 -m pytest
 ```
 
-Use `python3 -m pytest` (not bare `pytest`) so the project root is on the import path. The tests never run Nmap or gobuster, or touch the network. GitHub Actions runs the same suite on Python 3.11, 3.12 and 3.13 for every push and pull request.
+The suite has over 1,500 tests. None of them run Nmap or touch the network, and they pass on Python 3.11, 3.12 and 3.13 for every change.
+
+**Next up:** more practice hosts, more scenario questions, and recognising more kinds of machine from their ports.
 
 ## Support
 
-In the Dark is free and open source, and always will be. I build it slowly and deliberately, with the help of AI, but a lot of it is my own thinking — the goal is something genuinely useful for people learning cybersecurity.
-
-If it's helped you and you'd like to say thanks, you can [buy me a coffee](https://buymeacoffee.com/brooklynkrm). ☕ It's never expected, and it mostly just covers the costs behind the scenes. Either way, thank you for using it.
+In the Dark is free and open source, and always will be. I build it with the help of AI, but a lot of it is my own thinking. If it helped you, you can [buy me a coffee](https://buymeacoffee.com/brooklynkrm) ☕
 
 ## Disclaimer
 
-In the Dark is intended for authorised security testing, cybersecurity education, and defensive use only. Only scan systems you own or have explicit permission to test.
+For authorised security testing, education and defence only. Only scan systems you own or have explicit permission to test. [MIT licensed](https://github.com/brooklynkray/in-the-dark/blob/main/LICENSE).

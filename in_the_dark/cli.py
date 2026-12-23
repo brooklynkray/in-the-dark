@@ -27,7 +27,9 @@ Typical usage from main.py:
 """
 
 import os
+import shutil
 import sys
+import textwrap
 from typing import Literal
 
 from in_the_dark.safe_text import clean
@@ -386,6 +388,26 @@ def field(label: str, value: str, width: int = 14) -> None:
     calls lines up automatically regardless of label length.
     """
     print(f"{(clean(label) + ':').ljust(width)}{clean(value)}")
+
+
+def wrapped_field(label: str, value: str, width: int = 16) -> None:
+    """
+    Like field(), for prose: wraps at whole words to fit the terminal
+    (up to 88 columns, which is comfortable to read) and lines the
+    following rows up under the first.
+    """
+    columns = min(shutil.get_terminal_size((88, 24)).columns, 88)
+    rows = textwrap.wrap(clean(value), max(columns - width, 24)) or [""]
+    print(_style((clean(label) + ":").ljust(width), "bold") + rows[0])
+    for row in rows[1:]:
+        print(" " * width + row)
+
+
+def paragraph(text: str, indent: int = 0) -> None:
+    """Print prose wrapped at whole words, cleaned, optionally indented."""
+    columns = min(shutil.get_terminal_size((88, 24)).columns, 88)
+    for row in textwrap.wrap(clean(text), max(columns - indent, 24)):
+        print(" " * indent + row)
 
 
 def list_items(title: str, items: list[str]) -> None:
