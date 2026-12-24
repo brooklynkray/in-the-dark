@@ -67,7 +67,7 @@ python3 -m in_the_dark
 
 ## Learn with it
 
-*New in 1.1, which isn't on PyPI yet: for now, install it [straight from GitHub](#quick-start).* These four commands scan nothing and need no internet, so they work on a train. They are also under **Learn** in the start menu.
+*New in 1.1.* These four commands scan nothing and need no internet, so they work on a train. They are also under **Learn** in the start menu.
 
 | Command | What it does |
 | --- | --- |
